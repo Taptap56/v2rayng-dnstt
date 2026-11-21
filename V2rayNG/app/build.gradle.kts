@@ -40,7 +40,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            // v3: CI (build-dnstt.yml) builds Playstore DEBUG, not
+            // release, so the release flag above alone changes
+            // nothing in the shipped APK. Same flag + same rules
+            // here, so the debug APK is minified too.
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
