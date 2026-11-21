@@ -181,10 +181,22 @@ jobs:
             exit 1
           fi
         done
-        if ! strings "$TMPDEX"/classes*.dex | grep -q "com/v2ray/ang/core/PemicuManager"; then
-          echo "ERROR: PemicuManager missing from dex" >&2
+        # PemicuManager must be in the dex. NOTE: do NOT grep for the
+        # class descriptor (com/v2ray/ang/core/PemicuManager) — the
+        # RELEASE build's R8 obfuscates the class name, so the
+        # descriptor is gone even though the class is present (it is
+        # called from CoreServiceManager.launchCore). The log strings
+        # below are string constants, never obfuscated, and only
+        # PemicuManager references them — their presence proves the
+        # class survived R8. (The v3 debug check that found the
+        # descriptor does not apply to a release build.)
+        if ! strings "$TMPDEX"/classes*.dex | grep -q "Pemicu: prime loop started"; then
+          echo "ERROR: PemicuManager code missing from dex" >&2
           exit 1
         fi
+        # Diagnostic: show what R8 renamed PemicuManager to.
+        MAPPING=$(find ${{ github.workspace }}/V2rayNG/app/build/outputs/mapping -name mapping.txt 2>/dev/null | head -1)
+        if [ -n "$MAPPING" ]; then grep "com.v2ray.ang.core.PemicuManager" "$MAPPING" | head -3 || true; fi
         echo "APK size (bytes): $(stat -c%s "$APK")"
         echo "APK SHA256: $(sha256sum "$APK" | cut -d' ' -f1)"
         # v4+: the signing certificate fingerprint MUST be the
