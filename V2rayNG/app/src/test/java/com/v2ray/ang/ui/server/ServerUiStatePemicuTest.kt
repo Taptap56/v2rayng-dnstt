@@ -14,6 +14,30 @@ import org.junit.jupiter.api.Test
 class ServerUiStatePemicuTest {
 
     @Test
+    fun pemicuFieldsRoundTripForSshProfile() {
+        // v4: the SSH editor has the Pemicu chip too, and the
+        // save path (ServerUiState.toProfileItem) is shared with
+        // the Xray editors — the fields must survive for SSH.
+        val profile = ProfileItem(
+            configType = EConfigType.SSH,
+            pemicuEnabled = true,
+            pemicuDomain = "chat.sociomile.com",
+            pemicuInterval = 15,
+            pemicuPort = null,
+        )
+        val state = ServerUiState.from(profile)
+        assertEquals(true, state.pemicuEnabled)
+        assertEquals("chat.sociomile.com", state.pemicuDomain)
+        val saved = state.toProfileItem(profile)
+        assertEquals(true, saved.pemicuEnabled)
+        assertEquals("chat.sociomile.com", saved.pemicuDomain)
+        assertEquals(15, saved.pemicuInterval)
+        // A null port shows as "443" in the editor and saves as
+        // 443 — the same value the manager falls back to.
+        assertEquals(443, saved.pemicuPort)
+    }
+
+    @Test
     fun pemicuFieldsRoundTrip() {
         val profile = ProfileItem(
             configType = EConfigType.VMESS,
@@ -101,6 +125,10 @@ class ServerUiStatePemicuTest {
         val saved = state.toProfileItem(profile)
         assertEquals(false, saved.pemicuEnabled)
         assertNull(saved.pemicuDomain)
-        assertNull(saved.pemicuPort)
+        // A null port shows as "443" in the editor (the default)
+        // and saves as 443 — the same value the manager falls
+        // back to for null. (Was assertNull: wrong, the editor
+        // default is "443", not blank.)
+        assertEquals(com.v2ray.ang.AppConfig.PEMICU_DEFAULT_PORT, saved.pemicuPort)
     }
 }

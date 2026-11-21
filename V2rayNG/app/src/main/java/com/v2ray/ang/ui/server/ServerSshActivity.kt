@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -30,7 +31,11 @@ import com.v2ray.ang.ui.compose.SettingsSwitchItem
  * payload, an enhanced payload (payload + read the server's HTTP
  * response headers), a TLS handshake with SNI, and the DNSTT
  * (SlowDNS) dial. No layer on means a direct TCP dial. The DNSTT
- * fields are shown only for the SlowDNS layer.
+ * fields are shown only for the SlowDNS layer. The Pemicu chip is
+ * not a transport layer: it only primes the entry's prime domain
+ * (same fields as the Xray method section, same PemicuManager —
+ * the manager has no config-type filter, so an SSH profile with
+ * the chip on is primed like any other entry).
  */
 class ServerSshActivity : BaseServerActivity() {
 
@@ -99,7 +104,8 @@ class ServerSshActivity : BaseServerActivity() {
     private fun SshMethodFields(state: ServerUiState) {
         // HC-style multi-select chips: the four methods are
         // independent layers, several may be on at once. The labels
-        // are protocol names, so they are not localized.
+        // are protocol names, so they are not localized. The Pemicu
+        // chip is not a transport layer — it only primes the entry.
         Text(
             text = stringResource(R.string.server_lab_ssh_method),
             modifier = Modifier
@@ -131,6 +137,35 @@ class ServerSshActivity : BaseServerActivity() {
                 selected = state.sshUseSlowdns,
                 onClick = { state.sshUseSlowdns = !state.sshUseSlowdns },
                 label = { Text("SlowDNS") }
+            )
+            FilterChip(
+                selected = state.pemicuEnabled,
+                onClick = { state.pemicuEnabled = !state.pemicuEnabled },
+                label = { Text("Pemicu") }
+            )
+        }
+        // Pemicu fields, same as the Xray method section: the prime
+        // domain is required, the port defaults to 443, the
+        // interval defaults to 15 s. An empty domain means the
+        // entry is not primed (no fallback to the entry address).
+        if (state.pemicuEnabled) {
+            FormTextField(
+                stringResource(R.string.server_lab_pemicu_domain),
+                state.pemicuDomain,
+                { state.pemicuDomain = it }
+            )
+            FormTextField(
+                stringResource(R.string.server_lab_pemicu_port),
+                state.pemicuPort,
+                { state.pemicuPort = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_pemicu_port),
+            )
+            FormTextField(
+                stringResource(R.string.server_lab_pemicu_interval),
+                state.pemicuInterval,
+                { state.pemicuInterval = it },
+                keyboardType = KeyboardType.Number,
             )
         }
         val showPayloadSection = state.sshUsePayload || state.sshUseEnhanced
