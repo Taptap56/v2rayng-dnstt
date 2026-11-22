@@ -25,8 +25,9 @@ class PemicuTest {
         port: Int? = null,
         server: String? = "leaseweb4.svrkencang.web.id",
         serverPort: String? = null,
+        type: EConfigType = EConfigType.VMESS,
     ) = ProfileItem(
-        configType = EConfigType.VMESS,
+        configType = type,
         server = server,
         serverPort = serverPort,
         pemicuEnabled = enabled,
@@ -58,6 +59,28 @@ class PemicuTest {
         assertEquals(443, PemicuManager.clampPort(-5))
         assertEquals(443, PemicuManager.clampPort(65536))
         assertEquals(443, PemicuManager.clampPort(99999))
+    }
+
+    @Test
+    fun targetFromProfileWorksForSshProfile() {
+        // v4: the SSH editor has the Pemicu chip too. The manager
+        // has no config-type filter, so an SSH profile with the
+        // chip on is primed exactly like a VMess one.
+        val target = PemicuManager.targetFromProfile(
+            pemicuProfile(type = EConfigType.SSH, server = "vip.sshvpn.web.id", serverPort = "80")
+        )!!
+        assertEquals("support.zoom.us", target.host)
+        assertEquals(443, target.port)
+        assertEquals(15, target.intervalSec)
+        val targets = PemicuManager.buildTargets(
+            listOf(
+                pemicuProfile(type = EConfigType.SSH, server = "vip.sshvpn.web.id"),
+                pemicuProfile(domain = "chat.sociomile.com"),
+            )
+        )
+        assertEquals(2, targets.size)
+        assertTrue(targets.any { it.host == "support.zoom.us" })
+        assertTrue(targets.any { it.host == "chat.sociomile.com" })
     }
 
     @Test
