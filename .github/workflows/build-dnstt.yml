@@ -228,3 +228,14 @@ jobs:
       with:
         name: v2rayng-dnstt-arm64-v7
         path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/playstore/release/*arm64-v8a*.apk
+
+    # v7-fix1: upload the R8 mapping so the obfuscated class name
+    # from the phone report ("ek4") can be de-obfuscated and the
+    # Gson/R8 regression verified from the mapping, not guessed
+    # from the dex.
+    - name: Upload R8 mapping
+      uses: actions/upload-artifact@v7
+      if: ${{ success() }}
+      with:
+        name: v2rayng-dnstt-arm64-v7-mapping
+        path: ${{ github.workspace }}/V2rayNG/app/build/outputs/mapping/playstoreRelease/mapping.txt

@@ -28,3 +28,20 @@
 # CoreVpnService.runTun2socks). Keep the whole class so all
 # four native methods survive R8.
 -keep class com.v2ray.ang.service.TProxyService { *; }
+
+# v7-fix1: keep the Gson model classes.
+# R8 full mode (default since AGP 8.0) removes the no-args
+# constructor of a class that is only ever instantiated through
+# reflection and marks the class abstract. Gson then refuses to
+# deserialize it: "Abstract classes can't be instantiated!
+# Adjust the R8 configuration..." (v7 phone report 2026-12-06:
+# config build failed on import and on start with
+# "Class name: ek4"). All Gson-deserialized model classes live
+# under com.v2ray.ang.dto (V2rayConfig + nested beans,
+# ProfileItem, RulesetItem, SubscriptionItem, ...), so keep the
+# whole package with members and constructors. Signature is
+# needed for Gson generic type resolution (List<...>/Map<...>).
+# See https://github.com/google/gson/blob/main/Troubleshooting.md#r8-abstract-class
+-keepattributes Signature
+-keepattributes *Annotation*
+-keep class com.v2ray.ang.dto.** { *; }
