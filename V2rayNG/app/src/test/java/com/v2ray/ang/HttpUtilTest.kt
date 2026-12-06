@@ -123,7 +123,10 @@ class HttpUtilTest {
         )
         val resp = buildResponse(0x1234, listOf(28 to v6))
         val (ips, cname) = HttpUtil.parseDnsResponse(resp, 0x1234)
-        assertEquals(listOf("2001:db8::1"), ips)
+        // InetAddress.getHostAddress() returns the UNCOMPRESSED
+        // form (no "::") — the same form resolveHostToIP already
+        // produces, so the production code is left as-is.
+        assertEquals(listOf("2001:db8:0:0:0:0:0:1"), ips)
         assertNull(cname)
     }
 
