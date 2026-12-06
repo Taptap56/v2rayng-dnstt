@@ -47,7 +47,11 @@ private fun serverProtocolDescription(profile: ProfileItem): String {
         }
     }
     profile.security?.let { security ->
-        if (security.isNotBlank()) {
+        // "none" means "no TLS" — it carries no information, so it
+        // is not shown (a VLESS server never has a security segment
+        // at all; a Trojan server with security=none used to show a
+        // stray "none" segment, e.g. "TROJAN / ws / none / dns").
+        if (security.isNotBlank() && !security.equals("none", ignoreCase = true)) {
             parts.add(
                 if (profile.insecure == true && security.equals("tls", ignoreCase = true)) {
                     "$security insecure"

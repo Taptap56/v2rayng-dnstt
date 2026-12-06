@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.TextUtils
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.ConfigResult
 import com.v2ray.ang.dto.CoreConfigContext
@@ -324,7 +325,24 @@ object CoreConfigManager {
     ) {
         val dnsttTag = AppConfig.TAG_DNSTT
         if (dnsttTag !in existingTags) {
-            v2rayConfig.outbounds.add(CoreOutboundBuilder.createDnsttOutbound(profile))
+            // v7-fix8: an empty DNSTT resolver means "operator DNS"
+            // (like 1FTunnel, and like the per-entry Resolver in
+            // Pemicu). Discover the operator servers only when the
+            // entry left it blank, so a filled resolver never pays
+            // the discovery cost. Discovery never throws and returns
+            // an empty list on failure; with no operator DNS the
+            // outbound keeps a null resolver and the core falls back
+            // to its built-in default (1.1.1.1:53), so the entry can
+            // still connect.
+            val operatorDns = if (profile.dnsttResolver.isNullOrBlank()) {
+                HttpUtil.operatorDnsServers(AngApplication.application)
+            } else {
+                emptyList()
+            }
+            if (operatorDns.isNotEmpty()) {
+                LogUtil.i(AppConfig.TAG, "DNSTT: empty resolver, using operator DNS ${operatorDns.first().first}")
+            }
+            v2rayConfig.outbounds.add(CoreOutboundBuilder.createDnsttOutbound(profile, operatorDns))
             existingTags.add(dnsttTag)
             LogUtil.i(AppConfig.TAG, "DNSTT: added native outbound '$dnsttTag'")
         }

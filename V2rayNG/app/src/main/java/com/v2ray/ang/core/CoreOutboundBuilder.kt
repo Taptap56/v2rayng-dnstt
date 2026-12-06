@@ -33,7 +33,7 @@ object CoreOutboundBuilder {
             EConfigType.WIREGUARD -> toOutboundWireguard(profileItem)
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
-            EConfigType.SSH -> toOutboundSsh(profileItem)
+            EConfigType.SSH -> toOutboundSsh(profileItem, operatorDnsForSshDnstt(profileItem))
             else -> null
         }
 
@@ -127,14 +127,37 @@ object CoreOutboundBuilder {
      * unit-testable: convert() reads MMKV and cannot run on plain
      * JVM tests.
      */
-    internal fun createDnsttOutbound(profileItem: ProfileItem): OutboundBean {
+    /**
+     * Picks the DNSTT resolver string for the config (v7-fix8: an
+     * empty DNSTT resolver means "operator DNS", like 1FTunnel and
+     * like the per-entry Resolver in Pemicu). The entry's own
+     * resolver wins as typed; when it is blank, the first
+     * discovered operator DNS server is used; when none was
+     * discovered, null — the core then falls back to its built-in
+     * default (1.1.1.1:53), so the entry can still connect. Pure
+     * so the mapping stays unit-testable on plain JVM tests; the
+     * operator discovery itself lives with the callers.
+     */
+    internal fun dnsttResolverFor(
+        profileItem: ProfileItem,
+        operatorDns: List<Pair<String, Int>>,
+    ): String? {
+        profileItem.dnsttResolver.nullIfBlank()?.let { return it }
+        val (host, port) = operatorDns.firstOrNull() ?: return null
+        return if (host.contains(':')) "[$host]:$port" else "$host:$port"
+    }
+
+    internal fun createDnsttOutbound(
+        profileItem: ProfileItem,
+        operatorDns: List<Pair<String, Int>> = emptyList(),
+    ): OutboundBean {
         return OutboundBean(
             tag = AppConfig.TAG_DNSTT,
             protocol = "dnstt",
             settings = OutboundBean.OutSettingsBean(
                 dnsttNs = profileItem.dnsttNS.nullIfBlank(),
                 dnsttPubkey = profileItem.dnsttPubkey.nullIfBlank(),
-                dnsttResolver = profileItem.dnsttResolver.nullIfBlank(),
+                dnsttResolver = dnsttResolverFor(profileItem, operatorDns),
                 dnsttKcpWindow = AppConfig.DNSTT_DEFAULT_KCP_WINDOW,
                 dnsttRecordType = profileItem.dnsttRecordType.nullIfBlank()
             ),
@@ -274,7 +297,10 @@ object CoreOutboundBuilder {
      * Internal (not private) so the settings mapping is unit-testable:
      * convert() reads MMKV and cannot run on plain JVM tests.
      */
-    internal fun toOutboundSsh(profileItem: ProfileItem): OutboundBean? {
+    internal fun toOutboundSsh(
+        profileItem: ProfileItem,
+        operatorDns: List<Pair<String, Int>> = emptyList(),
+    ): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.SSH)
 
         outboundBean?.settings?.let { settings ->
@@ -298,7 +324,7 @@ object CoreOutboundBuilder {
             if (profileItem.isSshSlowDns()) {
                 settings.dnsttNs = profileItem.dnsttNS.nullIfBlank()
                 settings.dnsttPubkey = profileItem.dnsttPubkey.nullIfBlank()
-                settings.dnsttResolver = profileItem.dnsttResolver.nullIfBlank()
+                settings.dnsttResolver = dnsttResolverFor(profileItem, operatorDns)
                 settings.dnsttRecordType = profileItem.dnsttRecordType.nullIfBlank()
                 settings.dnsttKcpWindow = AppConfig.DNSTT_DEFAULT_KCP_WINDOW
             }
@@ -781,6 +807,21 @@ object CoreOutboundBuilder {
             return false
         }
         return true
+    }
+
+    /**
+     * Discovers the operator DNS servers for an SSH SlowDNS profile
+     * whose DNSTT resolver is blank (v7-fix8: empty means operator
+     * DNS, like 1FTunnel). Only runs for SSH SlowDNS profiles with
+     * a blank resolver — every other profile skips discovery
+     * entirely. operatorDnsServers() never throws and returns an
+     * empty list when nothing usable is found, so a failed
+     * discovery just leaves the resolver null and the core falls
+     * back to its built-in default (1.1.1.1:53).
+     */
+    private fun operatorDnsForSshDnstt(profileItem: ProfileItem): List<Pair<String, Int>> {
+        if (!profileItem.isSshSlowDns() || !profileItem.dnsttResolver.isNullOrBlank()) return emptyList()
+        return HttpUtil.operatorDnsServers(AngApplication.application)
     }
 
     private fun getServerAddress(profileItem: ProfileItem): String {
