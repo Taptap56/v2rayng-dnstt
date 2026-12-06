@@ -130,7 +130,9 @@ object SshFmt : FmtBase() {
             config.dnsttPubkey?.nullIfBlank()?.let { dicQuery["dnstt_pubkey"] = it }
             config.dnsttResolver?.nullIfBlank()?.let { dicQuery["dnstt_resolver"] = it }
             config.dnsttRecordType?.nullIfBlank()?.let {
-                dicQuery["dnstt_record_type"] = AppConfig.dnsttRecordTypeForSshLink(it)
+                AppConfig.dnsttRecordTypeForSshLink(it)?.let { mapped ->
+                    dicQuery["dnstt_record_type"] = mapped
+                }
             }
         }
         // Pemicu (Tapp keys, v1.0.102).

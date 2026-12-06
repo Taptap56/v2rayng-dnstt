@@ -118,8 +118,9 @@ open class FmtBase {
             dicQuery["slowdns_enabled"] = "1"
             dicQuery["slowdns_ns"] = config.dnsttNS.orEmpty()
             dicQuery["slowdns_pubkey"] = config.dnsttPubkey.orEmpty()
-            if (!config.dnsttResolver.isNullOrBlank()) {
-                dicQuery["slowdns_resolver"] = config.dnsttResolver
+            val resolver = config.dnsttResolver
+            if (!resolver.isNullOrBlank()) {
+                dicQuery["slowdns_resolver"] = resolver
             }
             dicQuery["slowdns_type"] = AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
         }
@@ -130,8 +131,9 @@ open class FmtBase {
     fun putPemicuQuery(dicQuery: MutableMap<String, String>, config: ProfileItem) {
         if (config.pemicuEnabled == true) {
             dicQuery["pemicu"] = "1"
-            if (!config.pemicuDomain.isNullOrBlank()) {
-                dicQuery["pemicu_domain"] = config.pemicuDomain
+            val pemicuDomain = config.pemicuDomain
+            if (!pemicuDomain.isNullOrBlank()) {
+                dicQuery["pemicu_domain"] = pemicuDomain
             }
             config.pemicuPort?.let { dicQuery["pemicu_port"] = it.toString() }
             config.pemicuInterval?.let { dicQuery["pemicu_interval"] = it.toString() }

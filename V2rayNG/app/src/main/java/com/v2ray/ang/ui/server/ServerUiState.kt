@@ -13,6 +13,7 @@ import com.v2ray.ang.AppConfig.SSH_DEFAULT_SNI_VERSION
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_REMOTE_DNS
+import com.v2ray.ang.AppConfig.normalizeDnsttRecordType
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
@@ -315,7 +316,7 @@ class ServerUiState(
                 dnsttNS = initialConfig.dnsttNS ?: "",
                 dnsttPubkey = initialConfig.dnsttPubkey ?: "",
                 dnsttResolver = initialConfig.dnsttResolver ?: "",
-                dnsttRecordType = AppConfig.normalizeDnsttRecordType(
+                dnsttRecordType = normalizeDnsttRecordType(
                     initialConfig.dnsttRecordType?.takeIf { it.isNotBlank() }
                 ),
                 oneringEnabled = initialConfig.oneringEnabled == true,
