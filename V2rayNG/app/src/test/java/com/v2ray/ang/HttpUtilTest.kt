@@ -1,13 +1,56 @@
 package com.v2ray.ang
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.util.Log
+import com.tencent.mmkv.MMKV
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.HttpUtil
 import java.io.ByteArrayOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.MockedStatic
+import org.mockito.Mockito
+import org.mockito.Mockito.mockStatic
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 class HttpUtilTest {
+
+    private lateinit var mockLog: MockedStatic<Log>
+
+    companion object {
+        private val settings: MMKV = mock()
+
+        @BeforeAll
+        @JvmStatic
+        fun initializeStorageHandles() {
+            // LogUtil reads the log level from MMKV on its first
+            // call; force the lazy settings storage to this mock
+            // while MMKV is statically mocked (same pattern as
+            // SubscriptionIndexTest). The mock answers every
+            // decodeString with its default, so the level is
+            // "warning" and INFO logs are skipped.
+            mockStatic(MMKV::class.java).use {
+                it.`when`<MMKV> { MMKV.mmkvWithID("SETTING", MMKV.MULTI_PROCESS_MODE) }.thenReturn(settings)
+                whenever(settings.decodeString(any<String>(), any<String>())).thenAnswer { invocation ->
+                    invocation.getArgument<String?>(1)
+                }
+                MmkvManager.decodeSettingsString("test-initialize")
+            }
+        }
+    }
 
     // --- per-entry Resolver (v7, port TB v1.0.117) ---
 
@@ -180,5 +223,165 @@ class HttpUtilTest {
         assertEquals(nonAsciiAuth, HttpUtil.toIdnUrl(nonAsciiAuth))
     }
 
+    // --- operator-DNS pre-resolve (like Tapp) ---
+
+    @BeforeEach
+    fun resetOperatorDnsDeadCache() {
+        HttpUtil.operatorDnsDeadUntilMs = 0L
+        // The resolve paths log via android.util.Log (a stub that
+        // throws in unit tests); return defaults instead, same
+        // pattern as VmessFmtTest.
+        mockLog = mockStatic(Log::class.java, Mockito.RETURNS_DEFAULTS)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        mockLog.close()
+    }
+
+    /** Minimal fake UDP DNS server on loopback, answering every query with the given records. */
+    private inner class FakeDnsServer(private val answers: List<Pair<Int, ByteArray>>) : AutoCloseable {
+        private val socket = DatagramSocket(0, InetAddress.getByName("127.0.0.1"))
+        val port: Int get() = socket.localPort
+        private val thread = Thread {
+            val buf = ByteArray(4096)
+            while (!socket.isClosed) {
+                try {
+                    val packet = DatagramPacket(buf, buf.size)
+                    socket.receive(packet)
+                    val id = ((packet.data[0].toInt() and 0xFF) shl 8) or (packet.data[1].toInt() and 0xFF)
+                    val resp = buildResponse(id, answers)
+                    socket.send(DatagramPacket(resp, resp.size, packet.address, packet.port))
+                } catch (_: Exception) {
+                    break
+                }
+            }
+        }.also { it.isDaemon = true; it.start() }
+
+        override fun close() {
+            try {
+                socket.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    @Test
+    fun resolveHostViaDnsServers_firstServerAnswers() {
+        FakeDnsServer(listOf(1 to byteArrayOf(93, 184.toByte(), 216.toByte(), 34))).use { server ->
+            val ips = HttpUtil.resolveHostViaDnsServers("example.com", listOf("127.0.0.1" to server.port))
+            assertEquals(listOf("93.184.216.34"), ips)
+        }
+    }
+
+    @Test
+    fun resolveHostViaDnsServers_fallsBackToSecondServer() {
+        FakeDnsServer(emptyList()).use { silent ->
+            FakeDnsServer(listOf(1 to byteArrayOf(93, 184.toByte(), 216.toByte(), 34))).use { answering ->
+                val ips = HttpUtil.resolveHostViaDnsServers(
+                    "example.com",
+                    listOf("127.0.0.1" to silent.port, "127.0.0.1" to answering.port)
+                )
+                assertEquals(listOf("93.184.216.34"), ips)
+            }
+        }
+    }
+
+    @Test
+    fun resolveHostViaDnsServers_allFailMarksDeadThenRecovers() {
+        FakeDnsServer(emptyList()).use { silent ->
+            val servers = listOf("127.0.0.1" to silent.port)
+            assertNull(HttpUtil.resolveHostViaDnsServers("example.com", servers))
+            // Dead-cache: a server that would answer is not even tried.
+            FakeDnsServer(listOf(1 to byteArrayOf(93, 184.toByte(), 216.toByte(), 34))).use { answering ->
+                assertNull(
+                    HttpUtil.resolveHostViaDnsServers(
+                        "example.com", listOf("127.0.0.1" to answering.port)
+                    )
+                )
+            }
+            // After reset, the same call succeeds.
+            HttpUtil.operatorDnsDeadUntilMs = 0L
+            FakeDnsServer(listOf(1 to byteArrayOf(93, 184.toByte(), 216.toByte(), 34))).use { answering ->
+                assertEquals(
+                    listOf("93.184.216.34"),
+                    HttpUtil.resolveHostViaDnsServers(
+                        "example.com", listOf("127.0.0.1" to answering.port)
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun resolveHostViaDnsServers_emptyListReturnsNull() {
+        assertNull(HttpUtil.resolveHostViaDnsServers("example.com", emptyList()))
+    }
+
+    @Test
+    fun operatorDnsServers_activeNetwork() {
+        val context = mock<Context>()
+        val cm = mock<ConnectivityManager>()
+        val network = mock<Network>()
+        val props = mock<LinkProperties>()
+        whenever(context.getSystemService(Context.CONNECTIVITY_SERVICE)).thenReturn(cm)
+        whenever(cm.activeNetwork).thenReturn(network)
+        whenever(cm.allNetworks).thenReturn(arrayOf(network))
+        whenever(cm.getNetworkCapabilities(network)).thenReturn(null)
+        whenever(cm.getLinkProperties(network)).thenReturn(props)
+        whenever(props.dnsServers).thenReturn(
+            listOf(
+                InetAddress.getByName("112.215.198.248"),
+                InetAddress.getByName("1.1.1.1"),
+                InetAddress.getByName("1.1.1.1"),
+            )
+        )
+        assertEquals(
+            listOf("112.215.198.248" to 53, "1.1.1.1" to 53),
+            HttpUtil.operatorDnsServers(context)
+        )
+    }
+
+    @Test
+    fun operatorDnsServers_prefersCellularOverActiveVpn() {
+        val context = mock<Context>()
+        val cm = mock<ConnectivityManager>()
+        val vpnNetwork = mock<Network>()
+        val cellularNetwork = mock<Network>()
+        val vpnProps = mock<LinkProperties>()
+        val cellularProps = mock<LinkProperties>()
+        val caps = mock<NetworkCapabilities>()
+        whenever(context.getSystemService(Context.CONNECTIVITY_SERVICE)).thenReturn(cm)
+        whenever(cm.activeNetwork).thenReturn(vpnNetwork)
+        whenever(cm.allNetworks).thenReturn(arrayOf(vpnNetwork, cellularNetwork))
+        whenever(cm.getNetworkCapabilities(vpnNetwork)).thenReturn(null)
+        whenever(cm.getNetworkCapabilities(cellularNetwork)).thenReturn(caps)
+        whenever(caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)).thenReturn(true)
+        whenever(cm.getLinkProperties(vpnNetwork)).thenReturn(vpnProps)
+        whenever(cm.getLinkProperties(cellularNetwork)).thenReturn(cellularProps)
+        whenever(vpnProps.dnsServers).thenReturn(listOf(InetAddress.getByName("10.8.0.1")))
+        whenever(cellularProps.dnsServers).thenReturn(listOf(InetAddress.getByName("112.215.198.248")))
+        assertEquals(
+            listOf("112.215.198.248" to 53, "10.8.0.1" to 53),
+            HttpUtil.operatorDnsServers(context)
+        )
+    }
+
+    @Test
+    fun operatorDnsServers_noConnectivityManagerReturnsEmpty() {
+        val context = mock<Context>()
+        whenever(context.getSystemService(Context.CONNECTIVITY_SERVICE)).thenReturn(null)
+        assertTrue(HttpUtil.operatorDnsServers(context).isEmpty())
+    }
+
+    @Test
+    fun operatorDnsServers_noNetworksReturnsEmpty() {
+        val context = mock<Context>()
+        val cm = mock<ConnectivityManager>()
+        whenever(context.getSystemService(Context.CONNECTIVITY_SERVICE)).thenReturn(cm)
+        whenever(cm.activeNetwork).thenReturn(null)
+        whenever(cm.allNetworks).thenReturn(emptyArray())
+        assertTrue(HttpUtil.operatorDnsServers(context).isEmpty())
+    }
 
 }

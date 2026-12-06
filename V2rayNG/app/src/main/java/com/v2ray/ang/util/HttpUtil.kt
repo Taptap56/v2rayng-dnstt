@@ -1,5 +1,9 @@
 package com.v2ray.ang.util
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
@@ -184,6 +188,106 @@ object HttpUtil {
         }
         LogUtil.i(AppConfig.TAG, "Resolved IPs for $host via $resolverHost:$resolverPort: ${sorted.joinToString()}")
         return sorted
+    }
+
+    /** Total budget (ms) for one operator-DNS pre-resolve, shared by
+     * all servers tried — mirrors Tapp's operatorResolveBudget
+     * (5 s). A soft bound: one in-flight query may overrun it, the
+     * same way Tapp's per-server query runs inside the shared
+     * budget. */
+    private const val OPERATOR_RESOLVE_BUDGET_MS = 5000
+
+    /** How long a totally failed operator-DNS attempt stays "dead":
+     * one config build must not burn the full budget once per
+     * outbound when the operator DNS is down. */
+    private const val OPERATOR_DNS_DEAD_MS = 10_000L
+
+    /** Until when (epoch ms) the operator DNS is treated as dead.
+     * Module-visible so tests can reset it without waiting. */
+    internal var operatorDnsDeadUntilMs = 0L
+
+    /**
+     * Discovers the operator DNS servers of the current networks
+     * (port of Tapp's operator discovery: on the rooted daemon it
+     * reads props/lease/dumpsys; an app reads them from
+     * ConnectivityManager instead). The active network comes
+     * first; when a VPN is the active network, the cellular
+     * network's servers are preferred so the query still reaches
+     * the operator DNS. Returns (IP, port) pairs, port always 53
+     * — or an empty list when nothing usable is found. Never
+     * throws.
+     */
+    fun operatorDnsServers(context: Context): List<Pair<String, Int>> {
+        try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return emptyList()
+            val networks = ArrayList<Network>()
+            cm.activeNetwork?.let { networks.add(it) }
+            try {
+                for (network in cm.allNetworks) {
+                    if (network !in networks) networks.add(network)
+                }
+            } catch (_: Exception) {
+                // allNetworks unavailable: the active network alone is enough.
+            }
+            // Cellular first (the operator DNS lives there), then any
+            // other network's servers, in discovery order (stable sort
+            // keeps the active network first within its class).
+            val sorted = networks.sortedBy { network ->
+                val caps = try { cm.getNetworkCapabilities(network) } catch (_: Exception) { null }
+                if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) 0 else 1
+            }
+            val seen = LinkedHashSet<String>()
+            val ordered = ArrayList<Pair<String, Int>>()
+            for (network in sorted) {
+                val props = try { cm.getLinkProperties(network) } catch (_: Exception) { null } ?: continue
+                for (dns in props.dnsServers) {
+                    val host = dns.hostAddress ?: continue
+                    if (!Utils.isPureIpAddress(host)) continue
+                    if (seen.add(host)) ordered.add(host to 53)
+                }
+            }
+            return ordered
+        } catch (_: Exception) {
+            return emptyList()
+        }
+    }
+
+    /**
+     * Resolves a hostname via the given DNS servers in order,
+     * first success wins — the Tapp operator-pre-resolve shape
+     * (operatorResolveWithServers): sequential, one shared budget.
+     * Returns the IPs sorted by preference, or null when no server
+     * answered within the budget. A totally failed attempt marks
+     * the operator DNS dead for a short window (see
+     * OPERATOR_DNS_DEAD_MS) so one config build does not burn the
+     * budget once per outbound.
+     */
+    fun resolveHostViaDnsServers(
+        host: String,
+        servers: List<Pair<String, Int>>,
+        preferIpv6: Boolean = false,
+        totalBudgetMs: Int = OPERATOR_RESOLVE_BUDGET_MS,
+    ): List<String>? {
+        if (servers.isEmpty()) return null
+        if (System.currentTimeMillis() < operatorDnsDeadUntilMs) return null
+        val deadline = System.currentTimeMillis() + totalBudgetMs.coerceAtLeast(0)
+        var triedAny = false
+        for ((serverHost, serverPort) in servers) {
+            val remaining = (deadline - System.currentTimeMillis()).toInt()
+            if (remaining <= 0) break
+            triedAny = true
+            val ips = resolveHostViaDnsServer(
+                host, serverHost, serverPort, preferIpv6,
+                timeoutMs = minOf(RESOLVER_QUERY_TIMEOUT_MS, remaining),
+            )
+            if (!ips.isNullOrEmpty()) return ips
+            LogUtil.w(AppConfig.TAG, "Operator DNS $serverHost:$serverPort did not answer for $host")
+        }
+        if (triedAny) {
+            operatorDnsDeadUntilMs = System.currentTimeMillis() + OPERATOR_DNS_DEAD_MS
+        }
+        return null
     }
 
     /**

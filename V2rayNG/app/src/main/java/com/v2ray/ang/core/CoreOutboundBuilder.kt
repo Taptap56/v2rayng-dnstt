@@ -2,6 +2,7 @@ package com.v2ray.ang.core
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.V2rayConfig.OutboundBean
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -805,7 +806,35 @@ object CoreOutboundBuilder {
                 LogUtil.w(AppConfig.TAG, "Resolver $host:$port did not answer for $domain, using domain")
             }
         }
-        if (MmkvManager.decodeSettingsString(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD) != "2") {
+        // Like Tapp (TB v1.0.117 + operatorPreResolveAll): an EMPTY
+        // Resolver still pre-resolves the server domain via the
+        // OPERATOR DNS before connect — this is what opens the
+        // operator window. Best-effort: any failure falls through
+        // to the global resolve method below, so a dead operator
+        // DNS never blocks the connect. Skipped for SlowDNS
+        // profiles (Tapp skips them: the dial goes through the
+        // DNSTT tunnel, not a direct TCP dial) and when the user
+        // chose "Do not resolve" (method "0").
+        val resolveMethod = MmkvManager.decodeSettingsString(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD)
+        if (resolveMethod != "0"
+            && !profileItem.isDnsttEnabled()
+            && !profileItem.sshEffectiveUseSlowdns()
+        ) {
+            try {
+                val operatorDns = HttpUtil.operatorDnsServers(AngApplication.application)
+                if (operatorDns.isNotEmpty()) {
+                    val ips = HttpUtil.resolveHostViaDnsServers(
+                        domain, operatorDns,
+                        MmkvManager.decodeSettingsBool(AppConfig.PREF_PREFER_IPV6)
+                    )
+                    if (!ips.isNullOrEmpty()) return ips.first()
+                    LogUtil.w(AppConfig.TAG, "Operator DNS did not answer for $domain, using global resolve method")
+                }
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "Operator DNS discovery failed for $domain", e)
+            }
+        }
+        if (resolveMethod != "2") {
             return domain
         }
         //Resolve and replace domain
