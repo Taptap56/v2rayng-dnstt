@@ -426,12 +426,11 @@ abstract class BaseServerActivity : BaseComponentActivity() {
      * Resolver (port TB v1.0.117): the DNS server used to
      * pre-resolve this entry's server domain. It works WITHOUT
      * Pemicu (independent of the primer). Empty = operator DNS
-     * (the existing behaviour). Shown inside the Pemicu section
-     * when Pemicu is on (like Tapp), otherwise at the end of
-     * the method fields — so it is always visible, in every
-     * context (SlowDNS, Pemicu, or neither), and never rendered
-     * twice. Both call sites share the same state
-     * ([ServerUiState.resolver]).
+     * (the existing behaviour). Rendered ONLY inside the Pemicu
+     * card (like Tapp): when Pemicu is off the field is not
+     * shown at all — the value stays in [ServerUiState.resolver]
+     * and is kept across toggles and saves. Both call sites share
+     * the same state.
      */
     @Composable
     protected fun ResolverField(state: ServerUiState) {
@@ -556,12 +555,6 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         }
         if (state.pemicuEnabled) {
             PemicuSection(state)
-        }
-        // Resolver when Pemicu is off: shown at the end of the
-        // method fields, so it stays visible (it works WITHOUT
-        // Pemicu) and is never rendered twice.
-        if (!state.pemicuEnabled) {
-            ResolverField(state)
         }
     }
 

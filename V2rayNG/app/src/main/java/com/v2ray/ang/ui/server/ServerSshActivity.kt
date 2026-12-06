@@ -152,12 +152,6 @@ class ServerSshActivity : BaseServerActivity() {
         if (state.pemicuEnabled) {
             PemicuSection(state)
         }
-        // Resolver when Pemicu is off: shown at its usual spot,
-        // so it stays visible (it works WITHOUT Pemicu) and is
-        // never rendered twice.
-        if (!state.pemicuEnabled) {
-            ResolverField(state)
-        }
         val showPayloadSection = state.sshUsePayload || state.sshUseEnhanced
         if (showPayloadSection) {
             FormTextField(
