@@ -167,17 +167,15 @@ class ServerSshActivity : BaseServerActivity() {
                 { state.pemicuInterval = it },
                 keyboardType = KeyboardType.Number,
             )
+            // Resolver, inside the Pemicu section like Tapp.
+            ResolverField(state)
         }
-        // Resolver (port TB v1.0.117): the DNS server used to
-        // pre-resolve this entry's server domain. Shown always —
-        // it works WITHOUT Pemicu (independent of the primer).
-        // Empty = operator DNS (the existing behaviour).
-        FormTextField(
-            stringResource(R.string.server_lab_resolver),
-            state.resolver,
-            { state.resolver = it },
-            placeholder = stringResource(R.string.server_hint_resolver),
-        )
+        // Resolver when Pemicu is off: shown at its usual spot,
+        // so it stays visible (it works WITHOUT Pemicu) and is
+        // never rendered twice.
+        if (!state.pemicuEnabled) {
+            ResolverField(state)
+        }
         val showPayloadSection = state.sshUsePayload || state.sshUseEnhanced
         if (showPayloadSection) {
             FormTextField(

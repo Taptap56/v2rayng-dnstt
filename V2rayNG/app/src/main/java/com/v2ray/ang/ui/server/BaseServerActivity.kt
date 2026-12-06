@@ -420,6 +420,27 @@ abstract class BaseServerActivity : BaseComponentActivity() {
     }
 
     /**
+     * Resolver (port TB v1.0.117): the DNS server used to
+     * pre-resolve this entry's server domain. It works WITHOUT
+     * Pemicu (independent of the primer). Empty = operator DNS
+     * (the existing behaviour). Shown inside the Pemicu section
+     * when Pemicu is on (like Tapp), otherwise at the end of
+     * the method fields — so it is always visible, in every
+     * context (SlowDNS, Pemicu, or neither), and never rendered
+     * twice. Both call sites share the same state
+     * ([ServerUiState.resolver]).
+     */
+    @Composable
+    protected fun ResolverField(state: ServerUiState) {
+        FormTextField(
+            stringResource(R.string.server_lab_resolver),
+            state.resolver,
+            { state.resolver = it },
+            placeholder = stringResource(R.string.server_hint_resolver),
+        )
+    }
+
+    /**
      * Xray method fields (VMess/VLESS/Trojan/Shadowsocks): the method
      * layers as multi-select chips, same layout as the SSH method
      * section (SshMethodFields) — a "Xray method" label plus a FlowRow
@@ -488,17 +509,15 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 { state.pemicuInterval = it },
                 keyboardType = KeyboardType.Number,
             )
+            // Resolver, inside the Pemicu section like Tapp.
+            ResolverField(state)
         }
-        // Resolver (port TB v1.0.117): the DNS server used to
-        // pre-resolve this entry's server domain. Shown always —
-        // it works WITHOUT Pemicu (independent of the primer).
-        // Empty = operator DNS (the existing behaviour).
-        FormTextField(
-            stringResource(R.string.server_lab_resolver),
-            state.resolver,
-            { state.resolver = it },
-            placeholder = stringResource(R.string.server_hint_resolver),
-        )
+        // Resolver when Pemicu is off: shown at the end of the
+        // method fields, so it stays visible (it works WITHOUT
+        // Pemicu) and is never rendered twice.
+        if (!state.pemicuEnabled) {
+            ResolverField(state)
+        }
     }
 
     protected fun validateBasicConfig(state: ServerUiState): Boolean {
