@@ -446,4 +446,26 @@ class ShadowsocksFmtTest {
         assertNotNull(result)
         assertEquals("aes-256-gcm", result?.method)
     }
+
+    @Test
+    fun test_parse_oneFTunnelSsSlowdnsLink() {
+        // A 1FTunnel Shadowsocks link: the NS + pubkey ride as
+        // "slowdns"/"slowdnskey", not slowdns_ns/slowdns_pubkey.
+        // No slowdns_enabled param — the NS + pubkey alone must
+        // enable SlowDNS, like Tapp v1.0.30 does.
+        val base64UserInfo = JavaBase64.getUrlEncoder().withoutPadding()
+            .encodeToString("aes-256-gcm:my-secret-password".toByteArray())
+        val link = "$SS_SCHEME${base64UserInfo}@example.com:8388" +
+            "?slowdns=ns.example.com" +
+            "&slowdnskey=" + "a".repeat(64) +
+            "#ss%20dns"
+
+        val parsed = ShadowsocksFmt.parse(link)
+        assertNotNull(parsed)
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("ns.example.com", parsed?.dnsttNS)
+        assertEquals("a".repeat(64), parsed?.dnsttPubkey)
+        assertTrue(parsed?.isDnsttEnabled() == true)
+        assertEquals("ss dns", parsed?.remarks)
+    }
 }

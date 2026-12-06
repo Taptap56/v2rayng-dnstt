@@ -220,4 +220,46 @@ class VlessFmtTest {
         assertNull(parsed?.dnsttRecordType)
         assertFalse(parsed?.isDnsttEnabled() == true)
     }
+
+    @Test
+    fun importOneFTunnel_vlessSlowdnsLink() {
+        // A 1FTunnel VLESS link: the NS + pubkey ride as
+        // "slowdns"/"slowdnskey", not slowdns_ns/slowdns_pubkey.
+        // No slowdns_enabled param — the NS + pubkey alone must
+        // enable SlowDNS, like Tapp v1.0.30 does.
+        val link = "vless://11111111-2222-4333-8444-555555555555@example.com:443" +
+            "?encryption=none&security=none&type=ws&host=example.com&path=%2Fvless" +
+            "&slowdns=ns.example.com" +
+            "&slowdnskey=" + "a".repeat(64) +
+            "#vless%20dns"
+
+        val parsed = VlessFmt.parse(link)
+
+        assertEquals(EConfigType.VLESS, parsed?.configType)
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("ns.example.com", parsed?.dnsttNS)
+        assertEquals("a".repeat(64), parsed?.dnsttPubkey)
+        assertTrue(parsed?.isDnsttEnabled() == true)
+        assertEquals("vless dns", parsed?.remarks)
+    }
+
+    @Test
+    fun importOneFTunnel_explicitSlowdnsNsWins() {
+        // Both the Tapp names and the 1FTunnel names present:
+        // the explicit slowdns_ns/slowdns_pubkey win, the
+        // 1FTunnel values are ignored.
+        val link = "vless://11111111-2222-4333-8444-555555555555@example.com:443" +
+            "?encryption=none&security=tls&type=ws&host=example.com&path=%2Fvless&sni=example.com" +
+            "&slowdns_ns=ns-explicit.example.com" +
+            "&slowdns_pubkey=" + "b".repeat(64) +
+            "&slowdns=ns.example.com" +
+            "&slowdnskey=" + "a".repeat(64) +
+            "#vless%20dns"
+
+        val parsed = VlessFmt.parse(link)
+
+        assertEquals("ns-explicit.example.com", parsed?.dnsttNS)
+        assertEquals("b".repeat(64), parsed?.dnsttPubkey)
+        assertTrue(parsed?.isDnsttEnabled() == true)
+    }
 }

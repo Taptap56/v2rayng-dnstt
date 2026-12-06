@@ -366,4 +366,37 @@ class VmessFmtTest {
         assertNull(parsed?.oneringEnabled)
         assertNull(parsed?.oneringBug)
     }
+
+    @Test
+    fun importOneFTunnel_vmessSlowdnsJson() {
+        // A 1FTunnel VMess JSON link: the NS + pubkey ride as
+        // "slowdns"/"slowdnskey", not slowdns_ns/slowdns_pubkey.
+        // Built as a raw JSON string (not via the VmessQRCode
+        // constructor) so the test compiles on code without the
+        // fields and proves the parse reads them.
+        val json = """{"v":"2","ps":"vmess dns","add":"example.com","port":"443","id":"11111111-2222-4333-8444-555555555555","aid":"0","scy":"auto","net":"ws","type":"none","host":"example.com","path":"/vmess","tls":"tls","sni":"example.com","slowdns":"ns.example.com","slowdnskey":"${"a".repeat(64)}"}"""
+        val link = "vmess://" + Utils.encode(json)
+
+        val parsed = VmessFmt.parse(link)
+
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("ns.example.com", parsed?.dnsttNS)
+        assertEquals("a".repeat(64), parsed?.dnsttPubkey)
+        assertTrue(parsed?.isDnsttEnabled() == true)
+        assertEquals("vmess dns", parsed?.remarks)
+    }
+
+    @Test
+    fun importOneFTunnel_vmessExplicitSlowdnsNsWins() {
+        // Both the Tapp names and the 1FTunnel names present in
+        // the JSON: the explicit slowdns_ns/slowdns_pubkey win.
+        val json = """{"v":"2","ps":"vmess dns","add":"example.com","port":"443","id":"11111111-2222-4333-8444-555555555555","aid":"0","scy":"auto","net":"ws","type":"none","host":"example.com","path":"/vmess","tls":"tls","sni":"example.com","slowdns_ns":"ns-explicit.example.com","slowdns_pubkey":"${"b".repeat(64)}","slowdns":"ns.example.com","slowdnskey":"${"a".repeat(64)}"}"""
+        val link = "vmess://" + Utils.encode(json)
+
+        val parsed = VmessFmt.parse(link)
+
+        assertEquals("ns-explicit.example.com", parsed?.dnsttNS)
+        assertEquals("b".repeat(64), parsed?.dnsttPubkey)
+        assertTrue(parsed?.isDnsttEnabled() == true)
+    }
 }

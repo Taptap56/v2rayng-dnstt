@@ -117,4 +117,27 @@ class TrojanFmtTest {
         assertFalse(uri.contains("slowdns_"), "plain Trojan export must not carry SlowDNS params: $uri")
         assertFalse(uri.contains("pemicu"), "plain Trojan export must not carry Pemicu params: $uri")
     }
+
+    @Test
+    fun importOneFTunnel_trojanSlowdnsLink() {
+        // A 1FTunnel Trojan link: the NS + pubkey ride as
+        // "slowdns"/"slowdnskey", not slowdns_ns/slowdns_pubkey.
+        // No slowdns_enabled param — the NS + pubkey alone must
+        // enable SlowDNS, like Tapp v1.0.30 does.
+        val link = "trojan://trojan-password@example.com:80" +
+            "?security=none&type=ws&host=example.com&path=%2Ftrojan" +
+            "&slowdns=ns.example.com" +
+            "&slowdnskey=" + "a".repeat(64) +
+            "#trojan%20dns"
+
+        val parsed = TrojanFmt.parse(link)
+
+        assertEquals(EConfigType.TROJAN, parsed.configType)
+        assertEquals("example.com", parsed.server)
+        assertEquals(true, parsed.dnsttEnabled)
+        assertEquals("ns.example.com", parsed.dnsttNS)
+        assertEquals("a".repeat(64), parsed.dnsttPubkey)
+        assertTrue(parsed.isDnsttEnabled())
+        assertEquals("trojan dns", parsed.remarks)
+    }
 }

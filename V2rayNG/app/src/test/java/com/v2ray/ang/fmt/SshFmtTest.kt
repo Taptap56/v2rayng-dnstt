@@ -429,4 +429,25 @@ class SshFmtTest {
         assertNull(parsed?.sshSniVersion)
         assertNull(parsed?.sshInsecure)
     }
+
+    @Test
+    fun importOneFTunnel_sshSlowdnsLink() {
+        // A 1FTunnel SSH-over-DNS link: the NS + pubkey ride as
+        // "slowdns"/"slowdnskey". SSH keeps dnsttEnabled off
+        // (markEnabled=false); SlowDNS is driven by NS + pubkey
+        // + the slowdns layer.
+        val link = "ssh://alice:secret@example.com:3128" +
+            "?slowdns=ns.example.com" +
+            "&slowdnskey=" + "a".repeat(64) +
+            "&methods=slowdns" +
+            "#ssh%20dns"
+
+        val parsed = SshFmt.parse(link)
+
+        assertEquals("ns.example.com", parsed?.dnsttNS)
+        assertEquals("a".repeat(64), parsed?.dnsttPubkey)
+        assertNull(parsed?.dnsttEnabled)
+        assertEquals(true, parsed?.sshUseSlowdns)
+        assertEquals("ssh dns", parsed?.remarks)
+    }
 }
