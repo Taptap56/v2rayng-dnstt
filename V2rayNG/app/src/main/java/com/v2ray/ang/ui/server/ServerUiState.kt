@@ -243,10 +243,15 @@ class ServerUiState(
             pemicuEnabled = pemicuEnabled,
             pemicuDomain = pemicuDomain.nullIfBlank(),
             pemicuInterval = pemicuInterval.toIntOrNull(),
-            // A disabled Pemicu stores no port: a legacy profile
-            // (all Pemicu fields null) round-trips as null, not as
-            // the editor's default port text.
-            pemicuPort = if (pemicuEnabled) pemicuPort.toIntOrNull() else null,
+            // A port equal to the default (443) is the same as no
+            // port (the manager falls back to 443): when Pemicu is
+            // off, the editor's default port text must not
+            // materialize into a stored value on a legacy profile,
+            // while a non-default port is real user data and is
+            // kept even when off (same rule as the saved domain).
+            pemicuPort = pemicuPort.toIntOrNull()?.takeIf {
+                pemicuEnabled || it != PEMICU_DEFAULT_PORT
+            },
             sshPrivateKey = if (isSsh) sshPrivateKey.nullIfBlank() else null,
             // The layers are the canonical form now; the legacy
             // single sshMethod is no longer written.
