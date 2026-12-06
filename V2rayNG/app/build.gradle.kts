@@ -38,9 +38,49 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing (v6, from v4 on master): a STABLE keystore
+    // stored as GitHub Actions secrets (KEYSTORE_BASE64 /
+    // KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD, repo
+    // Taptap56/v2rayng-dnstt) — v5 was signed by the debug
+    // keystore Gradle generates fresh on every CI runner, so v6
+    // CANNOT install over v5 (different signature); from v6 on,
+    // updates install over each other. The keystore file is
+    // decoded by the workflow into $RUNNER_TEMP and passed here
+    // via environment variables; the keystore itself is NEVER
+    // committed. Without the env vars the build falls back to
+    // the debug keystore (local builds still work) — the
+    // workflow fails fast when the secret is absent, so a CI
+    // build can never silently ship a debug-signed APK again.
+    // Keystore: ~/workspace/build/v2rayng-release.keystore
+    // (alias v2rayng, RSA 2048, valid to 2054-04-08; password
+    // lives ONLY in the GitHub secrets).
+    val releaseKeystorePath = System.getenv("V2RAYNG_KEYSTORE_PATH")
+    val releaseKeystorePassword = System.getenv("V2RAYNG_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("V2RAYNG_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("V2RAYNG_KEY_PASSWORD")
+    signingConfigs {
+        if (releaseKeystorePath != null && File(releaseKeystorePath).exists() &&
+            !releaseKeystorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() &&
+            !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // v6: signed with the stable release keystore when the
+            // CI secrets are present (see above); debug keystore
+            // only as a local fallback — never for a shipped build.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

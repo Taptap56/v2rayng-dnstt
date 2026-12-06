@@ -39,7 +39,7 @@ class VlessFmtTest {
         dnsttRecordType = "txt",
     )
 
-    private fun assertDnsttRestored(config: ProfileItem?) {
+    private fun assertDnsttRestored(config: ProfileItem?, recordType: String = "txt") {
         assertEquals(EConfigType.VLESS, config?.configType)
         assertEquals("example.com", config?.server)
         assertEquals("443", config?.serverPort)
@@ -50,7 +50,7 @@ class VlessFmtTest {
         assertEquals("ns.example.com", config?.dnsttNS)
         assertEquals("a".repeat(64), config?.dnsttPubkey)
         assertEquals("1.1.1.1:53", config?.dnsttResolver)
-        assertEquals("txt", config?.dnsttRecordType)
+        assertEquals(recordType, config?.dnsttRecordType)
         assertTrue(config?.isDnsttEnabled() == true)
     }
 
@@ -79,6 +79,80 @@ class VlessFmtTest {
 
         assertDnsttRestored(parsed)
         assertEquals("vless dns", parsed?.remarks)
+    }
+
+    @Test
+    fun roundTrip_vlessSlowdns1fPemicuLink() {
+        // Tapp-Go link shape: SlowDNS 1F + Pemicu, written with
+        // the Tapp names (slowdns_*/pemicu*), never the fork's
+        // legacy dnstt_* names.
+        val profile = vlessDnsttProfile().apply {
+            dnsttRecordType = "1f"
+            pemicuEnabled = true
+            pemicuDomain = "www.udemy.com"
+            pemicuPort = 443
+            pemicuInterval = 15
+        }
+
+        val uri = "vless://" + VlessFmt.toUri(profile)
+
+        assertTrue(uri.contains("slowdns_type=1f"), "export must carry slowdns_type=1f: $uri")
+        assertTrue(uri.contains("slowdns_ns=ns.example.com"), "export must carry slowdns_ns: $uri")
+        assertTrue(uri.contains("pemicu=1"), "export must carry pemicu=1: $uri")
+        assertTrue(uri.contains("pemicu_domain=www.udemy.com"), "export must carry pemicu_domain: $uri")
+        assertFalse(uri.contains("dnstt_"), "export must not carry legacy dnstt_ params: $uri")
+
+        val parsed = VlessFmt.parse(uri)
+
+        assertDnsttRestored(parsed, "1f")
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("www.udemy.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
+    }
+
+    @Test
+    fun importFromTapp_vlessSlowdns1ft2PemicuLink() {
+        // A literal link as TaptapApp-Go writes it (hand-built,
+        // not via the exporter) so the format itself is the test
+        // subject: slowdns_type=1ft2 must survive, not become
+        // "txt"/"otomatis".
+        val link = "vless://11111111-2222-4333-8444-555555555555@example.com:443" +
+            "?encryption=none&security=tls&type=ws&host=example.com&path=%2Fvless&sni=example.com" +
+            "&slowdns_enabled=1" +
+            "&slowdns_ns=ns.example.com" +
+            "&slowdns_pubkey=" + "a".repeat(64) +
+            "&slowdns_resolver=1.1.1.1%3A53" +
+            "&slowdns_type=1ft2" +
+            "&pemicu=1&pemicu_domain=chat.sociomile.com&pemicu_port=443&pemicu_interval=15" +
+            "#vless%20dns"
+
+        val parsed = VlessFmt.parse(link)
+
+        assertDnsttRestored(parsed, "1ft2")
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("chat.sociomile.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
+    }
+
+    @Test
+    fun import_legacyRecordTypeSvcbNormalizesTo1f() {
+        // A v2/v5 link (or a Tapp SSH dnstt_record_type=svcb)
+        // must read back as the editor-canonical "1f", never as
+        // the raw "svcb" — the round-trip trap Tapp hit when
+        // svcb/https became "otomatis"/"txt" in the edit form.
+        val link = "vless://11111111-2222-4333-8444-555555555555@example.com:443" +
+            "?encryption=none&security=tls&type=ws&host=example.com&path=%2Fvless&sni=example.com" +
+            "&dnstt_ns=ns.example.com" +
+            "&dnstt_pubkey=" + "a".repeat(64) +
+            "&dnstt_record_type=svcb" +
+            "#vless%20dns"
+
+        val parsed = VlessFmt.parse(link)
+
+        assertEquals("1f", parsed?.dnsttRecordType)
+        assertTrue(parsed?.isDnsttEnabled() == true)
     }
 
     @Test

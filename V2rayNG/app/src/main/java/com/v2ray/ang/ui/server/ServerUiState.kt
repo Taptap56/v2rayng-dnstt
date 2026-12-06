@@ -315,8 +315,9 @@ class ServerUiState(
                 dnsttNS = initialConfig.dnsttNS ?: "",
                 dnsttPubkey = initialConfig.dnsttPubkey ?: "",
                 dnsttResolver = initialConfig.dnsttResolver ?: "",
-                dnsttRecordType = initialConfig.dnsttRecordType?.takeIf { it.isNotBlank() }
-                    ?: DNSTT_DEFAULT_RECORD_TYPE,
+                dnsttRecordType = AppConfig.normalizeDnsttRecordType(
+                    initialConfig.dnsttRecordType?.takeIf { it.isNotBlank() }
+                ),
                 oneringEnabled = initialConfig.oneringEnabled == true,
                 oneringBug = initialConfig.oneringBug ?: "",
                 pemicuEnabled = initialConfig.pemicuEnabled == true,

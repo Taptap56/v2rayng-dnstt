@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# v6 (from v4): keep the TProxyService JNI bridge.
+# libhev-socks5-tunnel.so calls TProxyIsRunning() and
+# TProxyGetStats() via JNI, and no Kotlin code calls them — R8
+# removed both in v3 (dex: 2x -> 0x) and the daemon crashed on
+# connect with NoSuchMethodError (TProxyService.<clinit> /
+# CoreVpnService.runTun2socks). Keep the whole class so all
+# four native methods survive R8.
+-keep class com.v2ray.ang.service.TProxyService { *; }

@@ -132,7 +132,53 @@ object AppConfig {
     const val DNSTT_DEFAULT_KCP_WINDOW = 512
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
+    // 1F/1FT2 (1FTunnel): 1F = SVCB (QTYPE 64), 1FT2 = HTTPS
+    // (QTYPE 65) — decompile 1FTunnel v0.7.23. The engine
+    // (Taptap56/xray-core DNSTT) accepts "1f"/"svcb" and
+    // "https"/"1ft2"; the editor stores the 1F/1FT2 labels so a
+    // SlowDNS entry keeps its type through copy/import (Tapp
+    // writes slowdns_type 1f/1ft2; its SSH dnstt_record_type is
+    // the mapped svcb/https — see dnsttRecordTypeForSshLink).
+    const val DNSTT_RECORD_TYPE_OTOMATIS = "otomatis"
+    const val DNSTT_RECORD_TYPE_1F = "1f"
+    const val DNSTT_RECORD_TYPE_1FT2 = "1ft2"
     const val DNSTT_DEFAULT_RECORD_TYPE = DNSTT_RECORD_TYPE_TXT
+
+    /** The record types the editor offers, in display order —
+     * the same set TaptapApp-Go offers (Otomatis/TXT/NULL/1F/
+     * 1FT2). Stored lowercase. */
+    val DNSTT_RECORD_TYPES = listOf(
+        DNSTT_RECORD_TYPE_OTOMATIS,
+        DNSTT_RECORD_TYPE_TXT,
+        DNSTT_RECORD_TYPE_NULL,
+        DNSTT_RECORD_TYPE_1F,
+        DNSTT_RECORD_TYPE_1FT2,
+    )
+
+    /** Normalize a record-type value from a link or an older
+     * profile to the editor-canonical set. "svcb" (Tapp SSH
+     * dnstt_record_type) is 1F, "https" is 1FT2, "auto" is
+     * Otomatis; anything unknown falls back to TXT so the type
+     * never silently becomes a different working type. */
+    fun normalizeDnsttRecordType(v: String?): String = when (v?.trim()?.lowercase()) {
+        DNSTT_RECORD_TYPE_1F, "svcb" -> DNSTT_RECORD_TYPE_1F
+        DNSTT_RECORD_TYPE_1FT2, "https" -> DNSTT_RECORD_TYPE_1FT2
+        DNSTT_RECORD_TYPE_OTOMATIS, "auto" -> DNSTT_RECORD_TYPE_OTOMATIS
+        DNSTT_RECORD_TYPE_NULL -> DNSTT_RECORD_TYPE_NULL
+        DNSTT_RECORD_TYPE_TXT, null, "" -> DNSTT_RECORD_TYPE_TXT
+        else -> DNSTT_RECORD_TYPE_TXT
+    }
+
+    /** The SSH-link value for a stored record type — Tapp's
+     * slowdnsRecordType: 1F -> "svcb", 1FT2 -> "https", the rest
+     * unchanged. Tapp's SSH links carry dnstt_record_type in
+     * this form; its vless/trojan/ss/vmess links carry the raw
+     * slowdns_type instead. */
+    fun dnsttRecordTypeForSshLink(v: String?): String? = when (normalizeDnsttRecordType(v)) {
+        DNSTT_RECORD_TYPE_1F -> "svcb"
+        DNSTT_RECORD_TYPE_1FT2 -> "https"
+        else -> normalizeDnsttRecordType(v)
+    }
 
     /** Onering (dharak36/xray-onering, port TB v1.0.44 / TC v1.0.60):
      * the TLS ServerName sent to the core is "onering:<real>:<bug>" —

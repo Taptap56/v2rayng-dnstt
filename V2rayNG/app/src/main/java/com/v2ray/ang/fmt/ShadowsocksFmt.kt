@@ -50,6 +50,9 @@ object ShadowsocksFmt : FmtBase() {
 
         if (!uri.rawQuery.isNullOrEmpty()) {
             val queryParam = getQueryParam(uri)
+            // SlowDNS + Pemicu (Tapp names, dnstt_* fallback —
+            // getSlowdnsPemicuFromQuery).
+            getSlowdnsPemicuFromQuery(config, queryParam)
             if (queryParam["plugin"]?.contains("obfs=http") == true) {
                 val queryPairs = HashMap<String, String>()
                 for (pair in queryParam["plugin"]?.split(";") ?: listOf()) {
@@ -120,6 +123,11 @@ object ShadowsocksFmt : FmtBase() {
     fun toUri(config: ProfileItem): String {
         val pw = "${config.method}:${config.password}"
 
-        return toUri(config, Utils.encode(pw, true), null)
+        // SlowDNS + Pemicu (Tapp names). A plain SS server
+        // exports the same URL as before (null query map).
+        val dicQuery = HashMap<String, String>()
+        putSlowdnsPemicuQuery(dicQuery, config)
+
+        return toUri(config, Utils.encode(pw, true), dicQuery.takeIf { it.isNotEmpty() })
     }
 }

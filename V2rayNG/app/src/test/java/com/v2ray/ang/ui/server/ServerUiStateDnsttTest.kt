@@ -70,4 +70,41 @@ class ServerUiStateDnsttTest {
         assertNull(restored.dnsttPubkey)
         assertNull(restored.dnsttResolver)
     }
+
+    @Test
+    fun legacyRecordTypeValuesNormalizeOnLoad() {
+        // The round-trip trap Tapp hit: a stored "svcb"/"https"
+        // (SSH-link form) or "auto" must show as the editor's
+        // canonical 1F/1FT2/Otomatis, never as the raw value.
+        assertEquals("1f", ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "svcb" }
+        ).dnsttRecordType)
+        assertEquals("1ft2", ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "https" }
+        ).dnsttRecordType)
+        assertEquals("otomatis", ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "auto" }
+        ).dnsttRecordType)
+        assertEquals("1f", ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "1f" }
+        ).dnsttRecordType)
+        assertEquals("1ft2", ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "1ft2" }
+        ).dnsttRecordType)
+    }
+
+    @Test
+    fun recordType1f1ft2RoundTripThroughUiState() {
+        val state = ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "1f" }
+        )
+
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
+        assertEquals("1f", restored.dnsttRecordType)
+
+        val state2 = ServerUiState.fromProfileItem(
+            dnsttProfile().apply { dnsttRecordType = "1ft2" }
+        )
+        assertEquals("1ft2", state2.toProfileItem(ProfileItem.create(EConfigType.VMESS)).dnsttRecordType)
+    }
 }

@@ -58,10 +58,11 @@ object SshFmt : FmtBase() {
 
         if (!uri.rawQuery.isNullOrEmpty()) {
             val queryParam = getQueryParam(uri)
-            config.dnsttNS = queryParam["dnstt_ns"]?.nullIfBlank()
-            config.dnsttPubkey = queryParam["dnstt_pubkey"]?.nullIfBlank()
-            config.dnsttResolver = queryParam["dnstt_resolver"]?.nullIfBlank()
-            config.dnsttRecordType = queryParam["dnstt_record_type"]?.nullIfBlank()
+            // DNSTT (SlowDNS) + Pemicu (Tapp SSH names dnstt_*,
+            // slowdns_* fallback — see getSlowdnsPemicuFromQuery).
+            // markEnabled=false: SSH keeps dnsttEnabled off
+            // (isSshSlowDns: type + NS + pubkey + layers).
+            getSlowdnsPemicuFromQuery(config, queryParam, markEnabled = false)
             config.sshPrivateKey = queryParam["private_key"]?.nullIfBlank()
             // Transport layers (HTTP Custom style): a comma-separated
             // "methods" list, e.g. "payload,tls,slowdns". Unknown
@@ -119,12 +120,21 @@ object SshFmt : FmtBase() {
      */
     fun toUri(config: ProfileItem): String {
         val dicQuery = HashMap<String, String>()
+        // DNSTT (SlowDNS): Tapp's SSH link carries the dnstt_*
+        // names (its vless/trojan/ss/vmess links carry slowdns_*
+        // instead). The record type is mapped 1F -> "svcb",
+        // 1FT2 -> "https" (AppConfig.dnsttRecordTypeForSshLink),
+        // so a Tapp SSH import reads it back as 1F/1FT2.
         if (config.isSshSlowDns()) {
             config.dnsttNS?.nullIfBlank()?.let { dicQuery["dnstt_ns"] = it }
             config.dnsttPubkey?.nullIfBlank()?.let { dicQuery["dnstt_pubkey"] = it }
             config.dnsttResolver?.nullIfBlank()?.let { dicQuery["dnstt_resolver"] = it }
-            config.dnsttRecordType?.nullIfBlank()?.let { dicQuery["dnstt_record_type"] = it }
+            config.dnsttRecordType?.nullIfBlank()?.let {
+                dicQuery["dnstt_record_type"] = AppConfig.dnsttRecordTypeForSshLink(it)
+            }
         }
+        // Pemicu (Tapp keys, v1.0.102).
+        putPemicuQuery(dicQuery, config)
         config.sshPrivateKey?.nullIfBlank()?.let { dicQuery["private_key"] = it }
         // Transport layers (HTTP Custom style): a comma-separated
         // "methods" list, only when at least one layer is on, so a

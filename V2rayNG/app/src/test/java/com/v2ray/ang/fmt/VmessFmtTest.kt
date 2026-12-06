@@ -99,7 +99,7 @@ class VmessFmtTest {
         dnsttRecordType = "null",
     )
 
-    private fun assertDnsttRestored(config: ProfileItem?) {
+    private fun assertDnsttRestored(config: ProfileItem?, recordType: String = "null") {
         assertEquals(EConfigType.VMESS, config?.configType)
         assertEquals("example.com", config?.server)
         assertEquals("443", config?.serverPort)
@@ -110,8 +110,78 @@ class VmessFmtTest {
         assertEquals("ns.example.com", config?.dnsttNS)
         assertEquals("a".repeat(64), config?.dnsttPubkey)
         assertEquals("1.1.1.1:53", config?.dnsttResolver)
-        assertEquals("null", config?.dnsttRecordType)
+        assertEquals(recordType, config?.dnsttRecordType)
         assertTrue(config?.isDnsttEnabled() == true)
+    }
+
+    @Test
+    fun roundTrip_vmessSlowdns1ft2PemicuLegacyLink() {
+        // Tapp-Go link shape: SlowDNS 1FT2 + Pemicu, written
+        // with the Tapp JSON names (slowdns_*/pemicu*), never the
+        // fork's legacy dnstt_* keys.
+        val profile = vmessDnsttProfile().apply {
+            dnsttRecordType = "1ft2"
+            pemicuEnabled = true
+            pemicuDomain = "www.udemy.com"
+            pemicuPort = 443
+            pemicuInterval = 15
+        }
+
+        val json = Utils.decode(VmessFmt.toUri(profile))
+
+        assertTrue(json.contains("\"slowdns_type\":\"1ft2\""), "export must carry slowdns_type 1ft2: $json")
+        assertTrue(json.contains("\"slowdns_ns\":\"ns.example.com\""), "export must carry slowdns_ns: $json")
+        assertTrue(json.contains("\"pemicu\":\"1\""), "export must carry pemicu: $json")
+        assertTrue(json.contains("\"pemicu_domain\":\"www.udemy.com\""), "export must carry pemicu_domain: $json")
+        assertFalse(json.contains("dnstt_"), "export must not carry legacy dnstt_ keys: $json")
+
+        val parsed = VmessFmt.parse("vmess://" + VmessFmt.toUri(profile))
+
+        assertDnsttRestored(parsed, "1ft2")
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("www.udemy.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
+    }
+
+    @Test
+    fun importFromTapp_vmessSlowdns1fPemicuJson() {
+        // A literal JSON link as TaptapApp-Go writes it
+        // (hand-built, not via the exporter): slowdns_type=1f
+        // must survive, not become "txt"/"otomatis".
+        val qrCode = VmessQRCode(
+            v = "2",
+            ps = "vmess dns",
+            add = "example.com",
+            port = "443",
+            id = "11111111-2222-4333-8444-555555555555",
+            aid = "0",
+            scy = "auto",
+            net = "ws",
+            type = "none",
+            host = "example.com",
+            path = "/vmess",
+            tls = "tls",
+            sni = "example.com",
+            slowdns_enabled = "1",
+            slowdns_ns = "ns.example.com",
+            slowdns_pubkey = "a".repeat(64),
+            slowdns_resolver = "1.1.1.1:53",
+            slowdns_type = "1f",
+            pemicu = "1",
+            pemicu_domain = "chat.sociomile.com",
+            pemicu_port = "443",
+            pemicu_interval = "15",
+        )
+        val link = "vmess://" + Utils.encode(JsonUtil.toJson(qrCode))
+
+        val parsed = VmessFmt.parse(link)
+
+        assertDnsttRestored(parsed, "1f")
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("chat.sociomile.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
     }
 
     @Test

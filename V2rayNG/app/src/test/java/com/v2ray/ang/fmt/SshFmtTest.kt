@@ -34,7 +34,7 @@ class SshFmtTest {
         sshUseSlowdns = true,
     )
 
-    private fun assertDnsttRestored(config: ProfileItem?) {
+    private fun assertDnsttRestored(config: ProfileItem?, recordType: String = "null") {
         assertEquals(EConfigType.SSH, config?.configType)
         assertEquals("example.com", config?.server)
         assertEquals("3128", config?.serverPort)
@@ -43,8 +43,60 @@ class SshFmtTest {
         assertEquals("ns.example.com", config?.dnsttNS)
         assertEquals("a".repeat(64), config?.dnsttPubkey)
         assertEquals("1.1.1.1:53", config?.dnsttResolver)
-        assertEquals("null", config?.dnsttRecordType)
+        assertEquals(recordType, config?.dnsttRecordType)
         assertTrue(config?.isSshSlowDns() == true)
+    }
+
+    @Test
+    fun roundTrip_sshSlowdns1fPemicuLink() {
+        // Tapp's SSH link carries dnstt_* names (its other links
+        // carry slowdns_* instead); the record type is mapped
+        // 1F -> "svcb" on export and back to "1f" on import.
+        val profile = sshDnsttProfile().apply {
+            dnsttRecordType = "1f"
+            pemicuEnabled = true
+            pemicuDomain = "www.udemy.com"
+            pemicuPort = 443
+            pemicuInterval = 15
+        }
+
+        val uri = "ssh://" + SshFmt.toUri(profile)
+
+        assertTrue(uri.contains("dnstt_record_type=svcb"), "SSH export must map 1F to svcb: $uri")
+        assertTrue(uri.contains("pemicu=1"), "SSH export must carry pemicu=1: $uri")
+        assertTrue(uri.contains("pemicu_domain=www.udemy.com"), "SSH export must carry pemicu_domain: $uri")
+        assertFalse(uri.contains("slowdns_"), "SSH export must not carry slowdns_ params: $uri")
+
+        val parsed = SshFmt.parse(uri)
+
+        assertDnsttRestored(parsed, "1f")
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("www.udemy.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
+        assertNull(parsed?.dnsttEnabled)
+    }
+
+    @Test
+    fun importFromTapp_sshSlowdns1ft2PemicuLink() {
+        // A literal link as TaptapApp-Go writes it (hand-built):
+        // dnstt_record_type=https must read back as "1ft2".
+        val link = "ssh://alice:secret@example.com:3128" +
+            "?dnstt_ns=ns.example.com" +
+            "&dnstt_pubkey=" + "a".repeat(64) +
+            "&dnstt_resolver=1.1.1.1%3A53" +
+            "&dnstt_record_type=https" +
+            "&methods=slowdns" +
+            "&pemicu=1&pemicu_domain=chat.sociomile.com&pemicu_port=443&pemicu_interval=15" +
+            "#ssh%20dns"
+
+        val parsed = SshFmt.parse(link)
+
+        assertDnsttRestored(parsed, "1ft2")
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("chat.sociomile.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
     }
 
     @Test

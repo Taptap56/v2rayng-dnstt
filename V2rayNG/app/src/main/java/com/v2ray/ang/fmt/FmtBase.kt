@@ -51,6 +51,100 @@ open class FmtBase {
      * @param config the ProfileItem object to populate
      * @param queryParam the query parameters to use for populating the ProfileItem
      */
+    /** SlowDNS + Pemicu link parameters, shared by the Xray
+     * query-based formats (VLESS/Trojan/SS) and SSH.
+     *
+     * Names follow TaptapApp-Go (v1.0.97+ pemicu, v1.0.102 SSH):
+     * pemicu keys are "pemicu" (=="1" when on), "pemicu_domain",
+     * "pemicu_port", "pemicu_interval"; SlowDNS keys are
+     * "slowdns_enabled" (=="1" when on), "slowdns_type",
+     * "slowdns_resolver", "slowdns_ns", "slowdns_pubkey" — the
+     * fork's own legacy "dnstt_*" keys are read as a fallback
+     * (v2/v5 links) but never written, so a v6 link imports into
+     * Tapp without loss and a Tapp link imports here.
+     * "slowdns_kcp_window"/"slowdns_mtu" have no field on
+     * ProfileItem and are not carried (see FmtBase doc).
+     * The Resolver (operator DNS) never travels in a link, on
+     * either side, by design.
+     *
+     * markEnabled: when false, the DNSTT fields are read but
+     * dnsttEnabled is left alone — SSH keeps dnsttEnabled off
+     * (ProfileItem.isSshSlowDns: type + NS + pubkey + layers). */
+    fun getSlowdnsPemicuFromQuery(
+        config: ProfileItem,
+        queryParam: Map<String, String>,
+        markEnabled: Boolean = true,
+    ) {
+        // Pemicu (Tapp keys).
+        if (queryParam["pemicu"] == "1" || queryParam["pemicu"] == "true") {
+            config.pemicuEnabled = true
+        }
+        queryParam["pemicu_domain"]?.takeIf { it.isNotBlank() }?.let { config.pemicuDomain = it }
+        queryParam["pemicu_port"]?.toIntOrNull()?.let { config.pemicuPort = it }
+        queryParam["pemicu_interval"]?.toIntOrNull()?.let { config.pemicuInterval = it }
+
+        // SlowDNS (Tapp keys win over the fork's legacy dnstt_* keys).
+        val enabled = queryParam["slowdns_enabled"] ?: queryParam["dnstt_enabled"]
+        if (markEnabled && (enabled == "1" || enabled == "true")) {
+            config.dnsttEnabled = true
+        }
+        val ns = queryParam["slowdns_ns"] ?: queryParam["dnstt_ns"]
+        if (!ns.isNullOrBlank()) {
+            config.dnsttNS = ns
+            if (markEnabled) config.dnsttEnabled = true
+        }
+        val pubkey = queryParam["slowdns_pubkey"] ?: queryParam["dnstt_pubkey"]
+        if (!pubkey.isNullOrBlank()) {
+            config.dnsttPubkey = pubkey
+            if (markEnabled) config.dnsttEnabled = true
+        }
+        val resolver = queryParam["slowdns_resolver"] ?: queryParam["dnstt_resolver"]
+        if (!resolver.isNullOrBlank()) {
+            config.dnsttResolver = resolver
+        }
+        val recordType = queryParam["slowdns_type"] ?: queryParam["dnstt_record_type"]
+        if (!recordType.isNullOrBlank()) {
+            config.dnsttRecordType = AppConfig.normalizeDnsttRecordType(recordType)
+        }
+    }
+
+    /** Write the SlowDNS link parameters into a query map,
+     * with the Tapp names (see getSlowdnsPemicuFromQuery).
+     * The record type is written raw ("1f"/"1ft2"/"otomatis"/
+     * "txt"/"null") — the SSH writer maps it to svcb/https via
+     * AppConfig.dnsttRecordTypeForSshLink after calling this. */
+    fun putSlowdnsQuery(dicQuery: MutableMap<String, String>, config: ProfileItem) {
+        if (config.isDnsttEnabled()) {
+            dicQuery["slowdns_enabled"] = "1"
+            dicQuery["slowdns_ns"] = config.dnsttNS.orEmpty()
+            dicQuery["slowdns_pubkey"] = config.dnsttPubkey.orEmpty()
+            if (!config.dnsttResolver.isNullOrBlank()) {
+                dicQuery["slowdns_resolver"] = config.dnsttResolver
+            }
+            dicQuery["slowdns_type"] = AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
+        }
+    }
+
+    /** Write the Pemicu link parameters into a query map,
+     * with the Tapp names (see getSlowdnsPemicuFromQuery). */
+    fun putPemicuQuery(dicQuery: MutableMap<String, String>, config: ProfileItem) {
+        if (config.pemicuEnabled == true) {
+            dicQuery["pemicu"] = "1"
+            if (!config.pemicuDomain.isNullOrBlank()) {
+                dicQuery["pemicu_domain"] = config.pemicuDomain
+            }
+            config.pemicuPort?.let { dicQuery["pemicu_port"] = it.toString() }
+            config.pemicuInterval?.let { dicQuery["pemicu_interval"] = it.toString() }
+        }
+    }
+
+    /** Write both SlowDNS and Pemicu link parameters (Xray
+     * query formats: VLESS/Trojan/SS). */
+    fun putSlowdnsPemicuQuery(dicQuery: MutableMap<String, String>, config: ProfileItem) {
+        putSlowdnsQuery(dicQuery, config)
+        putPemicuQuery(dicQuery, config)
+    }
+
     fun getItemFormQuery(config: ProfileItem, queryParam: Map<String, String>) {
         config.network = queryParam["type"] ?: NetworkType.TCP.type
         config.headerType = queryParam["headerType"]
@@ -98,16 +192,12 @@ open class FmtBase {
         config.mldsa65Verify = queryParam["pqv"]
         config.flow = queryParam["flow"]
 
-        // DNSTT (SlowDNS) settings carried in the share link. A link
-        // without them imports exactly as before (dnsttEnabled stays
-        // off); a link with NS + pubkey is a SlowDNS server.
-        config.dnsttNS = queryParam["dnstt_ns"]?.nullIfBlank()
-        config.dnsttPubkey = queryParam["dnstt_pubkey"]?.nullIfBlank()
-        config.dnsttResolver = queryParam["dnstt_resolver"]?.nullIfBlank()
-        config.dnsttRecordType = queryParam["dnstt_record_type"]?.nullIfBlank()
-        if (!config.dnsttNS.isNullOrBlank() && !config.dnsttPubkey.isNullOrBlank()) {
-            config.dnsttEnabled = true
-        }
+        // DNSTT (SlowDNS) + Pemicu settings carried in the share
+        // link (Tapp names, dnstt_* fallback — see
+        // getSlowdnsPemicuFromQuery). A link without them imports
+        // exactly as before; a link with NS + pubkey is a SlowDNS
+        // server.
+        getSlowdnsPemicuFromQuery(config, queryParam)
     }
 
     /**
@@ -145,15 +235,10 @@ open class FmtBase {
         val networkType = NetworkType.fromString(config.network)
         dicQuery["type"] = networkType.type
 
-        // DNSTT (SlowDNS): only when the server is actually dialed
-        // through the tunnel, so exporting a plain server is
-        // byte-identical to before.
-        if (config.isDnsttEnabled()) {
-            config.dnsttNS?.nullIfBlank()?.let { dicQuery["dnstt_ns"] = it }
-            config.dnsttPubkey?.nullIfBlank()?.let { dicQuery["dnstt_pubkey"] = it }
-            config.dnsttResolver?.nullIfBlank()?.let { dicQuery["dnstt_resolver"] = it }
-            config.dnsttRecordType?.nullIfBlank()?.let { dicQuery["dnstt_record_type"] = it }
-        }
+        // DNSTT (SlowDNS) + Pemicu: only when set, so exporting
+        // a plain server is byte-identical to before. Written
+        // with the Tapp names (see putSlowdnsPemicuQuery).
+        putSlowdnsPemicuQuery(dicQuery, config)
 
         when (networkType) {
             NetworkType.TCP -> {

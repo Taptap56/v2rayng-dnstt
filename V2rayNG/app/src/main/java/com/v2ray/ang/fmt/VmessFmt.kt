@@ -96,12 +96,30 @@ object VmessFmt : FmtBase() {
         config.verifyPeerCertByName = vmessQRCode.vcn
         config.pinnedCA256 = vmessQRCode.pcs
 
-        // DNSTT (SlowDNS) settings carried in the share JSON. A link
-        // without them imports exactly as before.
-        config.dnsttNS = vmessQRCode.dnstt_ns?.nullIfBlank()
-        config.dnsttPubkey = vmessQRCode.dnstt_pubkey?.nullIfBlank()
-        config.dnsttResolver = vmessQRCode.dnstt_resolver?.nullIfBlank()
-        config.dnsttRecordType = vmessQRCode.dnstt_record_type?.nullIfBlank()
+        // DNSTT (SlowDNS) + Pemicu settings carried in the share
+        // JSON (Tapp names slowdns_*/pemicu*, fork legacy dnstt_*
+        // as fallback). A link without them imports exactly as
+        // before.
+        if (vmessQRCode.pemicu == "1" || vmessQRCode.pemicu == "true") {
+            config.pemicuEnabled = true
+        }
+        config.pemicuDomain = vmessQRCode.pemicu_domain?.nullIfBlank()
+        config.pemicuPort = vmessQRCode.pemicu_port?.toIntOrNull()
+        config.pemicuInterval = vmessQRCode.pemicu_interval?.toIntOrNull()
+        val slowdnsEnabled = vmessQRCode.slowdns_enabled
+        if (slowdnsEnabled == "1" || slowdnsEnabled == "true") {
+            config.dnsttEnabled = true
+        }
+        val ns = vmessQRCode.slowdns_ns ?: vmessQRCode.dnstt_ns
+        config.dnsttNS = ns?.nullIfBlank()
+        val pubkey = vmessQRCode.slowdns_pubkey ?: vmessQRCode.dnstt_pubkey
+        config.dnsttPubkey = pubkey?.nullIfBlank()
+        val resolver = vmessQRCode.slowdns_resolver ?: vmessQRCode.dnstt_resolver
+        config.dnsttResolver = resolver?.nullIfBlank()
+        val recordType = vmessQRCode.slowdns_type ?: vmessQRCode.dnstt_record_type
+        if (!recordType.isNullOrBlank()) {
+            config.dnsttRecordType = AppConfig.normalizeDnsttRecordType(recordType)
+        }
         if (!config.dnsttNS.isNullOrBlank() && !config.dnsttPubkey.isNullOrBlank()) {
             config.dnsttEnabled = true
         }
@@ -164,14 +182,23 @@ object VmessFmt : FmtBase() {
         vmessQRCode.vcn = config.verifyPeerCertByName.orEmpty()
         vmessQRCode.pcs = config.pinnedCA256.orEmpty()
 
-        // DNSTT (SlowDNS): only when the server is actually dialed
-        // through the tunnel; null fields are omitted by Gson, so a
-        // plain server exports byte-identical to before.
+        // DNSTT (SlowDNS) + Pemicu: only when set; null fields
+        // are omitted by Gson, so a plain server exports
+        // byte-identical to before. Written with the Tapp names
+        // (slowdns_*/pemicu*).
         if (config.isDnsttEnabled()) {
-            vmessQRCode.dnstt_ns = config.dnsttNS
-            vmessQRCode.dnstt_pubkey = config.dnsttPubkey
-            vmessQRCode.dnstt_resolver = config.dnsttResolver?.nullIfBlank()
-            vmessQRCode.dnstt_record_type = config.dnsttRecordType?.nullIfBlank()
+            vmessQRCode.slowdns_enabled = "1"
+            vmessQRCode.slowdns_ns = config.dnsttNS?.nullIfBlank()
+            vmessQRCode.slowdns_pubkey = config.dnsttPubkey?.nullIfBlank()
+            vmessQRCode.slowdns_resolver = config.dnsttResolver?.nullIfBlank()
+            vmessQRCode.slowdns_type =
+                AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
+        }
+        if (config.pemicuEnabled == true) {
+            vmessQRCode.pemicu = "1"
+            vmessQRCode.pemicu_domain = config.pemicuDomain?.nullIfBlank()
+            vmessQRCode.pemicu_port = config.pemicuPort?.toString()
+            vmessQRCode.pemicu_interval = config.pemicuInterval?.toString()
         }
 
         val json = JsonUtil.toJson(vmessQRCode)

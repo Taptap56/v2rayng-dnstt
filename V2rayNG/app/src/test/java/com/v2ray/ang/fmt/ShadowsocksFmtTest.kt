@@ -298,6 +298,73 @@ class ShadowsocksFmtTest {
         assertTrue(uri.contains("[2001:db8::1]:8388"))
     }
 
+    @Test
+    fun test_toUri_slowdns1fPemicu_roundTrip() {
+        // Tapp-Go link shape: SlowDNS 1F + Pemicu, written with
+        // the Tapp names (slowdns_*/pemicu*), never the fork's
+        // legacy dnstt_* names.
+        val config = ProfileItem.create(EConfigType.SHADOWSOCKS).apply {
+            remarks = "ss dns"
+            server = "example.com"
+            serverPort = "8388"
+            method = "aes-256-gcm"
+            password = "my-secret-password"
+            dnsttEnabled = true
+            dnsttNS = "ns.example.com"
+            dnsttPubkey = "a".repeat(64)
+            dnsttResolver = "1.1.1.1:53"
+            dnsttRecordType = "1f"
+            pemicuEnabled = true
+            pemicuDomain = "www.udemy.com"
+            pemicuPort = 443
+            pemicuInterval = 15
+        }
+
+        val uri = ShadowsocksFmt.toUri(config)
+
+        assertTrue(uri.contains("slowdns_type=1f"), "export must carry slowdns_type=1f: $uri")
+        assertTrue(uri.contains("slowdns_ns=ns.example.com"), "export must carry slowdns_ns: $uri")
+        assertTrue(uri.contains("pemicu=1"), "export must carry pemicu=1: $uri")
+        assertTrue(uri.contains("pemicu_domain=www.udemy.com"), "export must carry pemicu_domain: $uri")
+        assertFalse(uri.contains("dnstt_"), "export must not carry legacy dnstt_ params: $uri")
+
+        val parsed = ShadowsocksFmt.parse(SS_SCHEME + uri)
+        assertNotNull(parsed)
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("ns.example.com", parsed?.dnsttNS)
+        assertEquals("a".repeat(64), parsed?.dnsttPubkey)
+        assertEquals("1.1.1.1:53", parsed?.dnsttResolver)
+        assertEquals("1f", parsed?.dnsttRecordType)
+        assertTrue(parsed?.isDnsttEnabled() == true)
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("www.udemy.com", parsed?.pemicuDomain)
+        assertEquals(443, parsed?.pemicuPort)
+        assertEquals(15, parsed?.pemicuInterval)
+    }
+
+    @Test
+    fun test_parse_tappSsSlowdns1ft2Link() {
+        // A literal link as TaptapApp-Go writes it (hand-built):
+        // slowdns_type=1ft2 must survive, not become "txt".
+        val base64UserInfo = JavaBase64.getUrlEncoder().withoutPadding()
+            .encodeToString("aes-256-gcm:my-secret-password".toByteArray())
+        val link = "$SS_SCHEME${base64UserInfo}@example.com:8388" +
+            "?slowdns_enabled=1" +
+            "&slowdns_ns=ns.example.com" +
+            "&slowdns_pubkey=" + "a".repeat(64) +
+            "&slowdns_type=1ft2" +
+            "&pemicu=1&pemicu_domain=chat.sociomile.com" +
+            "#ss%20dns"
+
+        val parsed = ShadowsocksFmt.parse(link)
+        assertNotNull(parsed)
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("ns.example.com", parsed?.dnsttNS)
+        assertEquals("1ft2", parsed?.dnsttRecordType)
+        assertEquals(true, parsed?.pemicuEnabled)
+        assertEquals("chat.sociomile.com", parsed?.pemicuDomain)
+    }
+
     // ==================== Round-trip Tests ====================
 
     @Test
