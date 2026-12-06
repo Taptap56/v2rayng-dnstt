@@ -243,7 +243,10 @@ class ServerUiState(
             pemicuEnabled = pemicuEnabled,
             pemicuDomain = pemicuDomain.nullIfBlank(),
             pemicuInterval = pemicuInterval.toIntOrNull(),
-            pemicuPort = pemicuPort.toIntOrNull(),
+            // A disabled Pemicu stores no port: a legacy profile
+            // (all Pemicu fields null) round-trips as null, not as
+            // the editor's default port text.
+            pemicuPort = if (pemicuEnabled) pemicuPort.toIntOrNull() else null,
             sshPrivateKey = if (isSsh) sshPrivateKey.nullIfBlank() else null,
             // The layers are the canonical form now; the legacy
             // single sshMethod is no longer written.

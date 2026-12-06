@@ -8,6 +8,7 @@ import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.Utils
 import java.net.URI
+import java.net.URISyntaxException
 
 object SshFmt : FmtBase() {
 
@@ -33,7 +34,14 @@ object SshFmt : FmtBase() {
     fun parse(str: String): ProfileItem? {
         val config = ProfileItem.create(EConfigType.SSH)
 
-        val uri = URI(Utils.fixIllegalUrl(str))
+        // "ssh://" has no authority, so java.net.URI rejects it
+        // (URISyntaxException: "Expected authority"); a bare
+        // scheme is not a server, so it parses as null.
+        val uri = try {
+            URI(Utils.fixIllegalUrl(str))
+        } catch (e: URISyntaxException) {
+            return null
+        }
         if (uri.idnHost.isBlank()) return null
 
         // URI.getUserInfo() is percent-decoded: a ":" inside the
