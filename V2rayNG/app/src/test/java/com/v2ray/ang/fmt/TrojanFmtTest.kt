@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * Trojan share/import, including the DNSTT (SlowDNS) + Pemicu
- * fields carried as query parameters (Tapp names slowdns_*/pemicu*).
+ * fields carried as query parameters (Tapp names slowdns_* / pemicu*).
  *
  * The same parsers serve every import entry point — clipboard, QR
  * code and file all funnel into AngConfigManager.parseConfig via
