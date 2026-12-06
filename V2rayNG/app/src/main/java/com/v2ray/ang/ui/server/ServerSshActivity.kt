@@ -147,7 +147,7 @@ class ServerSshActivity : BaseServerActivity() {
         // domain is required, the port defaults to 443, the
         // interval defaults to 15 s. An empty domain means the
         // entry is not primed (no fallback to the entry address).
-        // The fields render as one card (PemicuSection) so the
+        // The fields render as plain fields (PemicuSection) so the
         // Resolver is visibly inside the Pemicu section.
         if (state.pemicuEnabled) {
             PemicuSection(state)

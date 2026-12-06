@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -427,7 +424,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
      * pre-resolve this entry's server domain. It works WITHOUT
      * Pemicu (independent of the primer). Empty = operator DNS
      * (the existing behaviour). Rendered ONLY inside the Pemicu
-     * card (like Tapp): when Pemicu is off the field is not
+     * section (like Tapp): when Pemicu is off the field is not
      * shown at all — the value stays in [ServerUiState.resolver]
      * and is kept across toggles and saves. Both call sites share
      * the same state.
@@ -444,63 +441,45 @@ abstract class BaseServerActivity : BaseComponentActivity() {
 
     /**
      * Pemicu section (like Tapp): the primer fields — domain,
-     * port, interval — plus the Resolver, visibly grouped in one
-     * card with a "Pemicu" title, so the Resolver is SEEN inside
-     * the Pemicu section instead of as a loose field at the end
-     * of the form. The previous layout (a04837eb) only moved the
-     * Resolver call inside the `pemicuEnabled` block: the emitted
-     * order was identical (it already followed the interval
-     * field), so nothing looked different on the phone. The card
-     * is the visible grouping. One shared state
-     * ([ServerUiState.resolver]); no state or link behaviour
-     * changed. Used by [XrayMethodFields] and
+     * port, interval — plus the Resolver, rendered as plain
+     * fields in the flat form (the same look as the DNSTT
+     * fields), under a plain "Pemicu" section label with no
+     * card, background, or rounded corners. The fix3 card
+     * (surfaceContainerLow) looked different in size and colour
+     * from the other fields, so it was removed; the grouping is
+     * the label plus the field order, as before fix3. One shared
+     * state ([ServerUiState.resolver]); no state or link
+     * behaviour changed. Used by [XrayMethodFields] and
      * `ServerSshActivity.SshMethodFields`.
      */
     @Composable
     protected fun PemicuSection(state: ServerUiState) {
-        Card(
+        Text(
+            text = stringResource(R.string.server_lab_pemicu),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(bottom = 8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.server_lab_pemicu),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 12.dp,
-                        bottom = 4.dp
-                    )
-                )
-                FormTextField(
-                    stringResource(R.string.server_lab_pemicu_domain),
-                    state.pemicuDomain,
-                    { state.pemicuDomain = it }
-                )
-                FormTextField(
-                    stringResource(R.string.server_lab_pemicu_port),
-                    state.pemicuPort,
-                    { state.pemicuPort = it },
-                    keyboardType = KeyboardType.Number,
-                    placeholder = stringResource(R.string.server_hint_pemicu_port),
-                )
-                FormTextField(
-                    stringResource(R.string.server_lab_pemicu_interval),
-                    state.pemicuInterval,
-                    { state.pemicuInterval = it },
-                    keyboardType = KeyboardType.Number,
-                )
-                // Resolver, inside the Pemicu card like Tapp.
-                ResolverField(state)
-            }
-        }
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        FormTextField(
+            stringResource(R.string.server_lab_pemicu_domain),
+            state.pemicuDomain,
+            { state.pemicuDomain = it }
+        )
+        FormTextField(
+            stringResource(R.string.server_lab_pemicu_port),
+            state.pemicuPort,
+            { state.pemicuPort = it },
+            keyboardType = KeyboardType.Number,
+            placeholder = stringResource(R.string.server_hint_pemicu_port),
+        )
+        FormTextField(
+            stringResource(R.string.server_lab_pemicu_interval),
+            state.pemicuInterval,
+            { state.pemicuInterval = it },
+            keyboardType = KeyboardType.Number,
+        )
+        // Resolver, inside the Pemicu section like Tapp.
+        ResolverField(state)
     }
 
     /**
