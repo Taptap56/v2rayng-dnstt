@@ -90,4 +90,33 @@ class MainServerRowModelsTest {
         val profile = vmessSlowDns().copy(dnsttPubkey = null)
         assertEquals("VMESS / ws / tls", row(profile).typeDescription)
     }
+
+    // v7-fix8: security "none" carries no information and is not
+    // shown — a Trojan server without TLS used to show a stray
+    // "none" segment ("TROJAN / ws / none / dns") while VLESS
+    // (security null) showed none.
+
+    @Test
+    fun trojanSlowDnsWithoutTlsSubtitleOmitsNone() {
+        val profile = vmessSlowDns().copy(
+            configType = EConfigType.TROJAN,
+            security = "none",
+        )
+        assertEquals("TROJAN / ws / dns", row(profile).typeDescription)
+    }
+
+    @Test
+    fun trojanSlowDnsWithTlsSubtitleKeepsTls() {
+        val profile = vmessSlowDns().copy(
+            configType = EConfigType.TROJAN,
+            security = "tls",
+        )
+        assertEquals("TROJAN / ws / tls / dns", row(profile).typeDescription)
+    }
+
+    @Test
+    fun vmessSlowDnsWithoutTlsSubtitleOmitsNone() {
+        val profile = vmessSlowDns().copy(security = "none")
+        assertEquals("VMESS / ws / dns", row(profile).typeDescription)
+    }
 }

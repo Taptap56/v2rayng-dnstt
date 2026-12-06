@@ -88,6 +88,29 @@ class SshTest {
         assertNull(outbound.streamSettings?.sockopt?.dialerProxy)
     }
 
+    // v7-fix8: an empty DNSTT resolver means "operator DNS" (like
+    // 1FTunnel) instead of the core default 1.1.1.1:53.
+
+    @Test
+    fun sshOutboundUsesOperatorDnsWhenResolverBlank() {
+        val outbound = CoreOutboundBuilder.toOutboundSsh(
+            sshProfile(resolver = null),
+            listOf("112.215.198.248" to 53),
+        )!!
+
+        assertEquals("112.215.198.248:53", outbound.settings?.dnsttResolver)
+    }
+
+    @Test
+    fun sshOutboundKeepsEntryResolverOverOperatorDns() {
+        val outbound = CoreOutboundBuilder.toOutboundSsh(
+            sshProfile(resolver = "8.8.8.8"),
+            listOf("112.215.198.248" to 53),
+        )!!
+
+        assertEquals("8.8.8.8", outbound.settings?.dnsttResolver)
+    }
+
     @Test
     fun sshOutboundWithoutDnsttOmitsTunnelSettings() {
         val outbound = CoreOutboundBuilder.toOutboundSsh(

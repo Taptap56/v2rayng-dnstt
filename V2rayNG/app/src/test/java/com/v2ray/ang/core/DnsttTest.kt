@@ -79,6 +79,89 @@ class DnsttTest {
         assertNull(outbound.settings?.dnsttRecordType)
     }
 
+    // v7-fix8: an empty DNSTT resolver means "operator DNS" (like
+    // 1FTunnel) instead of the core default 1.1.1.1:53.
+
+    @Test
+    fun dnsttResolverForUsesEntryResolverWhenSet() {
+        assertEquals(
+            "1.1.1.1",
+            CoreOutboundBuilder.dnsttResolverFor(
+                dnsttProfile(resolver = "1.1.1.1"),
+                listOf("112.215.198.248" to 53),
+            ),
+        )
+    }
+
+    @Test
+    fun dnsttResolverForUsesOperatorDnsWhenBlank() {
+        assertEquals(
+            "112.215.198.248:53",
+            CoreOutboundBuilder.dnsttResolverFor(
+                dnsttProfile(resolver = null),
+                listOf("112.215.198.248" to 53),
+            ),
+        )
+    }
+
+    @Test
+    fun dnsttResolverForTreatsBlankStringAsEmpty() {
+        assertEquals(
+            "112.215.198.248:53",
+            CoreOutboundBuilder.dnsttResolverFor(
+                dnsttProfile(resolver = "  "),
+                listOf("112.215.198.248" to 53),
+            ),
+        )
+    }
+
+    @Test
+    fun dnsttResolverForReturnsNullWithoutOperatorDns() {
+        assertNull(
+            CoreOutboundBuilder.dnsttResolverFor(dnsttProfile(resolver = null), emptyList()),
+        )
+    }
+
+    @Test
+    fun dnsttResolverForBracketsIpv6OperatorDns() {
+        assertEquals(
+            "[2001:db8::1]:53",
+            CoreOutboundBuilder.dnsttResolverFor(
+                dnsttProfile(resolver = null),
+                listOf("2001:db8::1" to 53),
+            ),
+        )
+    }
+
+    @Test
+    fun dnsttOutboundUsesOperatorDnsWhenResolverBlank() {
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(
+            dnsttProfile(resolver = null),
+            listOf("112.215.198.248" to 53),
+        )
+
+        assertEquals("112.215.198.248:53", outbound.settings?.dnsttResolver)
+    }
+
+    @Test
+    fun dnsttOutboundKeepsEntryResolverOverOperatorDns() {
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(
+            dnsttProfile(resolver = "8.8.8.8"),
+            listOf("112.215.198.248" to 53),
+        )
+
+        assertEquals("8.8.8.8", outbound.settings?.dnsttResolver)
+    }
+
+    @Test
+    fun dnsttOutboundOmitsResolverWhenBlankAndNoOperatorDns() {
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile(resolver = null))
+
+        // No operator DNS discovered: the core falls back to its
+        // built-in default (1.1.1.1:53).
+        assertNull(outbound.settings?.dnsttResolver)
+    }
+
     @Test
     fun dnsttDialerProxyIsSetOnOutbound() {
         val outbound = CoreOutboundBuilder.createInitOutbound(EConfigType.VMESS)!!
