@@ -93,6 +93,8 @@
     <string name="server_lab_pemicu_domain">Pemicu domain</string>
     <string name="server_lab_pemicu_interval">Pemicu interval (seconds)</string>
     <string name="server_lab_pemicu_port">Pemicu port</string>
+    <string name="server_lab_resolver">Resolver</string>
+    <string name="server_hint_resolver">Empty = operator DNS</string>
     <string name="server_lab_dnstt_ns">DNSTT NS domain</string>
     <string name="server_lab_dnstt_pubkey">DNSTT public key</string>
     <string name="server_lab_dnstt_resolver">DNSTT resolver</string>

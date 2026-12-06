@@ -125,6 +125,8 @@ jobs:
           --tests "com.v2ray.ang.ui.server.ServerUiStateSshTest" \
           --tests "com.v2ray.ang.core.PemicuTest" \
           --tests "com.v2ray.ang.ui.server.ServerUiStatePemicuTest" \
+          --tests "com.v2ray.ang.HttpUtilTest" \
+          --tests "com.v2ray.ang.ui.server.ServerUiStateResolverTest" \
           --tests "com.v2ray.ang.fmt.VmessFmtTest" \
           --tests "com.v2ray.ang.fmt.VlessFmtTest" \
           --tests "com.v2ray.ang.fmt.SshFmtTest" \
@@ -224,5 +226,5 @@ jobs:
       uses: actions/upload-artifact@v7
       if: ${{ success() }}
       with:
-        name: v2rayng-dnstt-arm64-v6
+        name: v2rayng-dnstt-arm64-v7
         path: ${{ github.workspace }}/V2rayNG/app/build/outputs/apk/playstore/release/*arm64-v8a*.apk

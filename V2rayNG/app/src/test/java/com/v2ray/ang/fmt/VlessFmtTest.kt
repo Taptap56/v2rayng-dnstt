@@ -171,6 +171,31 @@ class VlessFmtTest {
     }
 
     @Test
+    fun resolverNeverTravelsInLink() {
+        // Resolver (v7, port TB v1.0.117) is per-entry and never
+        // travels in links, by design — like Tapp, in both
+        // directions. A profile with a resolver exports a clean
+        // link, and a link carrying a resolver param imports with
+        // the field unset.
+        val profile = vlessDnsttProfile().apply {
+            resolver = "1.1.1.1"
+        }
+        val uri = VlessFmt.toUri(profile)
+        // "dnstt_resolver" (SlowDNS) is expected; a standalone
+        // "resolver=" param (the per-entry Resolver) must not be.
+        assertFalse(uri.contains("&resolver=") || uri.contains("?resolver="),
+            "export must not carry a standalone resolver param: $uri")
+
+        val link = "vless://11111111-2222-4333-8444-555555555555@example.com:443" +
+            "?encryption=none&security=tls&type=ws&host=example.com&path=%2Fvless&sni=example.com" +
+            "&resolver=8.8.8.8" +
+            "#vless%20dns"
+        val parsed = VlessFmt.parse(link)
+        assertNull(parsed?.resolver)
+        assertEquals("example.com", parsed?.server)
+    }
+
+    @Test
     fun parse_plainVlessLinkBackwardCompatible() {
         val plain = vlessDnsttProfile().apply {
             dnsttEnabled = false

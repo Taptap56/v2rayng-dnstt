@@ -8,8 +8,11 @@ import okhttp3.Credentials
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.IDN
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -99,6 +102,263 @@ object HttpUtil {
             LogUtil.e(AppConfig.TAG, "Failed to resolve host to IP", e)
             return null
         }
+    }
+
+
+    /**
+     * Parses a per-entry resolver value (port TB v1.0.117): a plain
+     * IP ("1.1.1.1") or "IP:port" ("127.0.0.1:5353",
+     * "[2001:db8::1]:53"). Returns (host, port) with port
+     * defaulting to 53, or null when blank or invalid — the caller
+     * then falls back to the system DNS.
+     */
+    fun parseResolver(raw: String?): Pair<String, Int>? {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty()) return null
+        // Bracketed IPv6: "[2001:db8::1]" or "[2001:db8::1]:53".
+        if (s.startsWith("[")) {
+            val close = s.indexOf(']')
+            if (close < 0) return null
+            val host = s.substring(1, close)
+            if (!Utils.isPureIpAddress(host)) return null
+            val rest = s.substring(close + 1)
+            if (rest.isEmpty()) return host to 53
+            if (!rest.startsWith(":")) return null
+            val port = rest.substring(1).trim().toIntOrNull() ?: return null
+            if (port < 1 || port > 65535) return null
+            return host to port
+        }
+        // "IP:port" — split on the LAST colon. A bare IPv6 also
+        // contains colons, so a failed "IP:port" parse falls
+        // through to the plain-IP check below.
+        val lastColon = s.lastIndexOf(':')
+        if (lastColon > 0) {
+            val host = s.substring(0, lastColon).trim()
+            val port = s.substring(lastColon + 1).trim().toIntOrNull()
+            if (port != null && port in 1..65535 && Utils.isPureIpAddress(host)) {
+                return host to port
+            }
+        }
+        return if (Utils.isPureIpAddress(s)) s to 53 else null
+    }
+
+    /** DNS query timeout for one resolver query (ms). */
+    private const val RESOLVER_QUERY_TIMEOUT_MS = 3000
+
+    /**
+     * Resolves a hostname via a specific DNS server (UDP, port TB
+     * v1.0.117 per-entry resolver): queries the preferred record
+     * type first (A, or AAAA when IPv6 is preferred), then the
+     * other type when the first returns nothing. Returns the IPs
+     * sorted by preference, or null on any failure (timeout, bad
+     * reply, no answer) — the caller falls back to the domain.
+     */
+    fun resolveHostViaDnsServer(
+        host: String,
+        resolverHost: String,
+        resolverPort: Int,
+        preferIpv6: Boolean = false,
+        timeoutMs: Int = RESOLVER_QUERY_TIMEOUT_MS,
+    ): List<String>? {
+        val types = if (preferIpv6) listOf(28, 1) else listOf(1, 28)
+        val found = mutableListOf<String>()
+        for (qtype in types) {
+            val ips = try {
+                queryDnsServer(host, resolverHost, resolverPort, qtype, timeoutMs)
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "Resolver $resolverHost:$resolverPort query failed for $host", e)
+                null
+            }
+            if (!ips.isNullOrEmpty()) {
+                found.addAll(ips)
+                break
+            }
+        }
+        if (found.isEmpty()) return null
+        // Sort by preference (IPv4 first unless IPv6 is preferred),
+        // keeping the resolver's answer order within each family.
+        val sorted = if (preferIpv6) {
+            found.sortedWith(compareByDescending { it.contains(":") })
+        } else {
+            found.sortedWith(compareBy { it.contains(":") })
+        }
+        LogUtil.i(AppConfig.TAG, "Resolved IPs for $host via $resolverHost:$resolverPort: ${sorted.joinToString()}")
+        return sorted
+    }
+
+    /**
+     * One DNS query (UDP) for [qtype] (1 = A, 28 = AAAA) against
+     * [resolverHost]:[resolverPort]. Follows a single CNAME hop
+     * when the answer carries only a CNAME. Returns the answer
+     * IPs (possibly empty); throws on socket/timeout errors.
+     */
+    private fun queryDnsServer(
+        host: String,
+        resolverHost: String,
+        resolverPort: Int,
+        qtype: Int,
+        timeoutMs: Int,
+    ): List<String> {
+        var target = host
+        repeat(2) {
+            val id = (Math.random() * 0xFFFF).toInt()
+            val query = buildDnsQuery(id, target, qtype)
+            val response = sendDnsQuery(query, resolverHost, resolverPort, timeoutMs) ?: return emptyList()
+            val (ips, cname) = parseDnsResponse(response, id)
+            if (ips.isNotEmpty()) return ips
+            if (cname != null) {
+                target = cname
+            } else {
+                return emptyList()
+            }
+        }
+        return emptyList()
+    }
+
+    /** Builds a minimal DNS query packet (header + one question). */
+    internal fun buildDnsQuery(id: Int, host: String, qtype: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        // Header: ID, flags (RD=1), QDCOUNT=1, AN/NS/AR=0.
+        out.write(id shr 8)
+        out.write(id and 0xFF)
+        out.write(0x01)
+        out.write(0x00)
+        out.write(0x00)
+        out.write(0x01)
+        out.write(0x00)
+        out.write(0x00)
+        out.write(0x00)
+        out.write(0x00)
+        out.write(0x00)
+        out.write(0x00)
+        // Question: QNAME labels, QTYPE, QCLASS=IN.
+        for (label in host.trimEnd('.').split(".")) {
+            val bytes = label.toByteArray(Charsets.US_ASCII)
+            out.write(bytes.size)
+            out.write(bytes)
+        }
+        out.write(0)
+        out.write(qtype shr 8)
+        out.write(qtype and 0xFF)
+        out.write(0x00)
+        out.write(0x01)
+        return out.toByteArray()
+    }
+
+    /** Sends one DNS query packet over UDP and returns the raw reply, or null on timeout/error. */
+    private fun sendDnsQuery(query: ByteArray, resolverHost: String, resolverPort: Int, timeoutMs: Int): ByteArray? {
+        val socket = DatagramSocket()
+        try {
+            socket.soTimeout = timeoutMs
+            // resolverHost is a validated IP literal, so getByName
+            // parses it without a DNS lookup.
+            val address = InetAddress.getByName(resolverHost)
+            socket.send(DatagramPacket(query, query.size, address, resolverPort))
+            val buf = ByteArray(4096)
+            val packet = DatagramPacket(buf, buf.size)
+            socket.receive(packet)
+            return packet.data.copyOf(packet.length)
+        } catch (_: Exception) {
+            return null
+        } finally {
+            try {
+                socket.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * Parses a DNS response packet for the given query ID.
+     * Returns the answer IPs plus the first CNAME target (or
+     * null). Name compression pointers (0xC0xx) are followed.
+     * Anything malformed yields what was collected (possibly
+     * empty) and never throws.
+     */
+    internal fun parseDnsResponse(data: ByteArray, queryId: Int): Pair<List<String>, String?> {
+        val ips = mutableListOf<String>()
+        var cname: String? = null
+        try {
+            if (data.size < 12) return ips to null
+            val id = ((data[0].toInt() and 0xFF) shl 8) or (data[1].toInt() and 0xFF)
+            if (id != queryId) return ips to null
+            val qdCount = ((data[4].toInt() and 0xFF) shl 8) or (data[5].toInt() and 0xFF)
+            val anCount = ((data[6].toInt() and 0xFF) shl 8) or (data[7].toInt() and 0xFF)
+            var pos = 12
+            // Skip the question section.
+            repeat(qdCount) {
+                pos = skipDnsName(data, pos)
+                if (pos < 0 || pos + 4 > data.size) return ips to null
+                pos += 4 // QTYPE + QCLASS
+            }
+            // Read the answer records.
+            repeat(anCount) {
+                pos = skipDnsName(data, pos)
+                if (pos < 0 || pos + 10 > data.size) return ips to null
+                val type = ((data[pos].toInt() and 0xFF) shl 8) or (data[pos + 1].toInt() and 0xFF)
+                val rdLength = ((data[pos + 8].toInt() and 0xFF) shl 8) or (data[pos + 9].toInt() and 0xFF)
+                val rdataStart = pos + 10
+                if (rdataStart + rdLength > data.size) return ips to null
+                when (type) {
+                    1 -> if (rdLength == 4) {
+                        InetAddress.getByAddress(data.copyOfRange(rdataStart, rdataStart + 4)).hostAddress?.let {
+                            if (it.isNotEmpty()) ips.add(it)
+                        }
+                    }
+                    28 -> if (rdLength == 16) {
+                        InetAddress.getByAddress(data.copyOfRange(rdataStart, rdataStart + 16)).hostAddress?.let {
+                            if (it.isNotEmpty()) ips.add(it)
+                        }
+                    }
+                    5 -> if (cname == null) {
+                        cname = readDnsName(data, rdataStart)
+                    }
+                }
+                pos = rdataStart + rdLength
+            }
+        } catch (_: Exception) {
+            // Malformed reply: return what was collected (possibly empty).
+        }
+        return ips to cname
+    }
+
+    /** Skips a DNS name at [pos] (labels and/or compression pointers); returns the position after it, or -1. */
+    private fun skipDnsName(data: ByteArray, pos: Int): Int {
+        var p = pos
+        while (p < data.size) {
+            val len = data[p].toInt() and 0xFF
+            if (len == 0) return p + 1
+            if (len and 0xC0 == 0xC0) {
+                // Compression pointer: the name ends after these 2 bytes.
+                return if (p + 1 < data.size) p + 2 else -1
+            }
+            if (len and 0xC0 != 0) return -1 // Reserved label type.
+            p += 1 + len
+            if (p > data.size) return -1
+        }
+        return -1
+    }
+
+    /** Reads a DNS name at [pos] (following compression pointers) into a dotted string, or null. */
+    private fun readDnsName(data: ByteArray, pos: Int): String? {
+        val labels = mutableListOf<String>()
+        var p = pos
+        var jumps = 0
+        while (p < data.size) {
+            val len = data[p].toInt() and 0xFF
+            if (len == 0) break
+            if (len and 0xC0 == 0xC0) {
+                if (p + 1 >= data.size) return null
+                if (++jumps > 8) return null // Pointer loop guard.
+                p = ((len and 0x3F) shl 8) or (data[p + 1].toInt() and 0xFF)
+                continue
+            }
+            if (len and 0xC0 != 0) return null
+            if (p + 1 + len > data.size) return null
+            labels.add(String(data, p + 1, len, Charsets.US_ASCII))
+            p += 1 + len
+        }
+        return labels.joinToString(".").ifEmpty { null }
     }
 
 

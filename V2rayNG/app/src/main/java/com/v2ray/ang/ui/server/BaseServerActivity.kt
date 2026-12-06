@@ -489,6 +489,16 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 keyboardType = KeyboardType.Number,
             )
         }
+        // Resolver (port TB v1.0.117): the DNS server used to
+        // pre-resolve this entry's server domain. Shown always —
+        // it works WITHOUT Pemicu (independent of the primer).
+        // Empty = operator DNS (the existing behaviour).
+        FormTextField(
+            stringResource(R.string.server_lab_resolver),
+            state.resolver,
+            { state.resolver = it },
+            placeholder = stringResource(R.string.server_hint_resolver),
+        )
     }
 
     protected fun validateBasicConfig(state: ServerUiState): Boolean {

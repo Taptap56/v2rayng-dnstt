@@ -120,6 +120,18 @@ data class ProfileItem(
     var pemicuInterval: Int? = null,
     var pemicuPort: Int? = null,
 
+    // Resolver (port TB v1.0.117 per-entry resolver): the DNS
+    // server used to pre-resolve THIS entry's server domain
+    // before connecting. Empty/null = the existing behaviour
+    // (system DNS via the global resolve method, i.e. the
+    // operator DNS); a valid IP or "IP:port" means only this
+    // entry is resolved via that DNS. It works WITHOUT Pemicu
+    // (independent of the primer) and is NEVER written to or
+    // read from share links (same as Tapp, by design).
+    // New field only: absent in older configs, which Gson reads
+    // as null (no per-entry resolver).
+    var resolver: String? = null,
+
     // SSH private key (PEM, key auth). Only used by EConfigType.SSH;
     // null for every other type. Like password, never logged.
     var sshPrivateKey: String? = null,

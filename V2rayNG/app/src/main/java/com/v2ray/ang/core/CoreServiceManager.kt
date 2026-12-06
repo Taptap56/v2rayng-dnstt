@@ -198,6 +198,12 @@ object CoreServiceManager {
         // launchCore but does not spawn a duplicate loop). The
         // dials bypass the tunnel (VpnService.protect) and never
         // touch the core or a VMess config.
+        // Deliberately started unconditionally: when no profile
+        // has Pemicu on, the loop sleeps 30 s at a time (one cheap
+        // MMKV version read per wake, no profile decode, no dial)
+        // and picks up a mid-session enable within 30 s. Not
+        // starting it at all would need an IPC to restart it when
+        // the user enables Pemicu while the core runs.
         PemicuManager.start(pemicuScope, ::protectSocket)
     }
 

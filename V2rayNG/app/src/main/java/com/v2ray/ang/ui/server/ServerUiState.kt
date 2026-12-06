@@ -79,6 +79,7 @@ class ServerUiState(
     pemicuDomain: String = "",
     pemicuInterval: String = PEMICU_DEFAULT_INTERVAL.toString(),
     pemicuPort: String = PEMICU_DEFAULT_PORT.toString(),
+    resolver: String = "",
     sshPrivateKey: String = "",
     sshUsePayload: Boolean = false,
     sshUseEnhanced: Boolean = false,
@@ -149,6 +150,7 @@ class ServerUiState(
     var pemicuDomain by mutableStateOf(pemicuDomain)
     var pemicuInterval by mutableStateOf(pemicuInterval)
     var pemicuPort by mutableStateOf(pemicuPort)
+    var resolver by mutableStateOf(resolver)
     var sshPrivateKey by mutableStateOf(sshPrivateKey)
     var sshUsePayload by mutableStateOf(sshUsePayload)
     var sshUseEnhanced by mutableStateOf(sshUseEnhanced)
@@ -252,6 +254,9 @@ class ServerUiState(
             pemicuPort = pemicuPort.toIntOrNull()?.takeIf {
                 pemicuEnabled || it != PEMICU_DEFAULT_PORT
             },
+            // Resolver is stored as entered (blank = no per-entry
+            // resolver); it never travels in links, like Tapp.
+            resolver = resolver.nullIfBlank(),
             sshPrivateKey = if (isSsh) sshPrivateKey.nullIfBlank() else null,
             // The layers are the canonical form now; the legacy
             // single sshMethod is no longer written.
@@ -335,6 +340,7 @@ class ServerUiState(
                     ?: PEMICU_DEFAULT_INTERVAL.toString(),
                 pemicuPort = initialConfig.pemicuPort?.toString()
                     ?: PEMICU_DEFAULT_PORT.toString(),
+                resolver = initialConfig.resolver ?: "",
                 sshPrivateKey = initialConfig.sshPrivateKey ?: "",
                 // Legacy single method migrates to the layer flags
                 // (ProfileItem.sshEffectiveUse*): a layer flag

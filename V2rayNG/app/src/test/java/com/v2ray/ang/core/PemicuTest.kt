@@ -192,6 +192,68 @@ class PemicuTest {
     }
 
     @Test
+    fun nextDelayMsEmptyTargetsSleepsLong() {
+        // No Pemicu-enabled profile: the loop sleeps 30 s, it
+        // does not tick every second (the v6 1 s tick decoded
+        // every profile from MMKV on every tick).
+        assertEquals(30_000L, PemicuManager.nextDelayMs(emptyList(), emptyMap(), 100_000L))
+    }
+
+    @Test
+    fun nextDelayMsSleepsUntilNextDue() {
+        val targets = listOf(
+            PemicuTarget("a.example.com", 443, 15),
+            PemicuTarget("b.example.com", 443, 60),
+        )
+        val lastPrime = mapOf("a.example.com:443" to 1_000L, "b.example.com:443" to 1_000L)
+        // a due at 16 000, b due at 61 000; now 10 000 -> 6 000 ms.
+        assertEquals(6_000L, PemicuManager.nextDelayMs(targets, lastPrime, 10_000L))
+    }
+
+    @Test
+    fun nextDelayMsZeroWhenDue() {
+        val targets = listOf(PemicuTarget("a.example.com", 443, 15))
+        // Never primed: due at once.
+        assertEquals(0L, PemicuManager.nextDelayMs(targets, emptyMap(), 100_000L))
+        // Interval elapsed: due at once.
+        assertEquals(0L, PemicuManager.nextDelayMs(targets, mapOf("a.example.com:443" to 1_000L), 20_000L))
+    }
+
+    @Test
+    fun nextDelayMsCappedAt30s() {
+        // Next prime 300 s away: the loop still wakes after 30 s
+        // (to re-check the profile version), it does not sleep
+        // for the whole interval.
+        val targets = listOf(PemicuTarget("a.example.com", 443, 300))
+        assertEquals(30_000L, PemicuManager.nextDelayMs(targets, mapOf("a.example.com:443" to 100_000L), 100_000L))
+    }
+
+    @Test
+    fun needsRebuildOnlyOnVersionChange() {
+        // Same version + cached list: no rebuild (no MMKV decode).
+        assertFalse(PemicuManager.needsRebuild(7L, 7L, true))
+        // Version bumped (a profile was saved/imported/removed): rebuild.
+        assertTrue(PemicuManager.needsRebuild(8L, 7L, true))
+        // No cached list yet: rebuild even when the version matches.
+        assertTrue(PemicuManager.needsRebuild(0L, -1L, false))
+        assertTrue(PemicuManager.needsRebuild(7L, 7L, false))
+    }
+
+    @Test
+    fun buildTargetsEmptyWhenNoPemicuEnabled() {
+        // The loop has nothing to prime: it sleeps 30 s instead
+        // of ticking (see nextDelayMsEmptyTargetsSleepsLong).
+        val targets = PemicuManager.buildTargets(
+            listOf(
+                pemicuProfile(enabled = false),
+                pemicuProfile(enabled = true, domain = ""),
+                pemicuProfile(enabled = null),
+            )
+        )
+        assertTrue(targets.isEmpty())
+    }
+
+    @Test
     fun formatPrimeResultMatchesPemicuLogShape() {
         val line = PemicuManager.formatPrimeResult(
             PrimeResult.Ok(

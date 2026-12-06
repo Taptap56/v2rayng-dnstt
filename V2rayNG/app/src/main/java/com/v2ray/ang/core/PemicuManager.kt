@@ -40,15 +40,21 @@ import kotlin.coroutines.coroutineContext
  * port defaults to 443 (empty, invalid, or out of 1..65535 falls
  * back to 443) and never comes from the entry's port.
  *
- * The loop is a 1 s tick owned by CoreServiceManager (started in
- * launchCore, stopped in stopCoreLoop). It rebuilds the target
- * list from all profiles on every tick, so editing a profile's
- * Pemicu fields takes effect without restarting the VPN. A host
- * is dialled when its interval has elapsed since its last prime;
- * a host already being dialled is skipped (no concurrent dials
- * to the same host). A dial (ok or failed) waits the full
- * interval before it is retried (last-prime is recorded at
- * launch).
+ * The loop is owned by CoreServiceManager (started in launchCore,
+ * stopped in stopCoreLoop). It sleeps until the next host is due
+ * — never a 1 s tick: at most 30 s when there is nothing to prime,
+ * and at most 30 s between wakes otherwise, so a profile edit is
+ * picked up within 30 s. The target list is rebuilt only when the
+ * profile list changed (MmkvManager bumps a version on every
+ * profile save/import/remove), so editing a profile's Pemicu
+ * fields takes effect without restarting the VPN and without
+ * decoding every profile on every wake. A host is dialled when
+ * its interval has elapsed since its last prime; a host already
+ * being dialled is skipped (no concurrent dials to the same host).
+ * A dial (ok or failed) waits the full interval before it is
+ * retried (last-prime is recorded at launch). The per-host prime
+ * schedule is unchanged (same intervals, same due rule) — this
+ * is purely the loop sleeping instead of polling.
  */
 object PemicuManager {
 
@@ -62,8 +68,15 @@ object PemicuManager {
      * hang on a silent server). */
     private const val TLS_TIMEOUT_MS = 10_000
 
-    /** Tick interval of the prime loop. */
-    private const val TICK_MS = 1_000L
+    /** Longest single sleep of the prime loop (ms): the idle
+     * sleep when there is nothing to prime, and the cap on any
+     * sleep — so a profile edit is picked up within 30 s even
+     * when the next prime is minutes away (a 300 s interval).
+     * The loop wakes at most every 30 s to re-check the profile
+     * version (one MMKV long read); it never polls every second
+     * and never decodes the profiles on a wake whose version is
+     * unchanged. */
+    private const val MAX_SLEEP_MS = 30_000L
 
     /** One prime host + its interval (seconds). */
     data class PemicuTarget(val host: String, val port: Int, val intervalSec: Int) {
@@ -142,6 +155,29 @@ object PemicuManager {
         now - (lastPrime[target.key()] ?: 0L) >= target.intervalSec * 1_000L
     }
 
+    /** The delay until the loop must wake again: the time until
+     * the next host is due (0 when one is already due), capped
+     * at MAX_SLEEP_MS, and MAX_SLEEP_MS when there is nothing
+     * to prime. A host never primed is due at once (its last
+     * prime is 0, so its next due is in the past). */
+    fun nextDelayMs(
+        targets: List<PemicuTarget>,
+        lastPrime: Map<String, Long>,
+        now: Long,
+    ): Long {
+        if (targets.isEmpty()) return MAX_SLEEP_MS
+        val nextDue = targets.minOf { target ->
+            (lastPrime[target.key()] ?: 0L) + target.intervalSec * 1_000L
+        }
+        return (nextDue - now).coerceIn(0L, MAX_SLEEP_MS)
+    }
+
+    /** Whether the cached target list must be rebuilt: only when
+     * the profile version changed (a profile was saved, imported
+     * or removed) or when there is no cached list yet. */
+    fun needsRebuild(currentVersion: Long, cachedVersion: Long, hasCachedTargets: Boolean): Boolean =
+        !hasCachedTargets || currentVersion != cachedVersion
+
     /** The log line for a prime result, same shape as the
      * pemicu.apk / Hook log so the two can be read side by side. */
     fun formatPrimeResult(result: PrimeResult): String = when (result) {
@@ -161,6 +197,15 @@ object PemicuManager {
     private var primeScope: CoroutineScope? = null
     private val lastPrime = ConcurrentHashMap<String, Long>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
+
+    /** The cached prime list + the profile version it was built
+     * from. Kept across stop()/start() (the version check makes
+     * that safe): a core restart with an unchanged profile list
+     * reuses the list instead of decoding every profile again.
+     * A first run has no cached list (version -1). */
+    private var cachedTargets: List<PemicuTarget> = emptyList()
+    private var cachedProfilesVersion: Long = -1L
+    private var hasCachedTargets = false
 
     /** Sockets of the dials currently in flight. Closing them
      * from stop() interrupts a blocking connect/handshake at once
@@ -215,12 +260,33 @@ object PemicuManager {
 
     private suspend fun primeLoop(protect: (Socket) -> Boolean) {
         while (coroutineContext.isActive) {
-            val targets = try {
-                buildTargets(readAllProfiles())
+            // Rebuild the target list only when the profile list
+            // changed (MmkvManager bumps the version on every
+            // profile save/import/remove). The version read is a
+            // single MMKV long — no JSON decode on a wake whose
+            // version is unchanged.
+            val version = try {
+                MmkvManager.profilesVersion()
             } catch (e: Exception) {
-                LogUtil.w(TAG, "Pemicu: failed to read profiles", e)
-                emptyList()
+                LogUtil.w(TAG, "Pemicu: failed to read profiles version", e)
+                cachedProfilesVersion
             }
+            if (needsRebuild(version, cachedProfilesVersion, hasCachedTargets)) {
+                val fresh = try {
+                    buildTargets(readAllProfiles())
+                } catch (e: Exception) {
+                    LogUtil.w(TAG, "Pemicu: failed to read profiles", e)
+                    null
+                }
+                if (fresh != null) {
+                    cachedTargets = fresh
+                    cachedProfilesVersion = version
+                    hasCachedTargets = true
+                }
+                // On a read failure the stale list is kept; the
+                // loop retries the rebuild at the next wake.
+            }
+            val targets = cachedTargets
             val now = System.currentTimeMillis()
             val scope = primeScope
             val due = dueTargets(targets, lastPrime, now)
@@ -243,13 +309,18 @@ object PemicuManager {
                     }
                 }
                 if (launched == null) {
-                    // Scope went away (stop raced the tick): do not
+                    // Scope went away (stop raced the wake): do not
                     // leave the host stuck in-flight or marked primed.
                     inFlight.remove(target.key())
                     lastPrime.remove(target.key())
                 }
             }
-            delay(TICK_MS)
+            // Sleep until the next host is due — never a 1 s tick.
+            // Empty list: 30 s (the loop is idle, not polling).
+            // Otherwise the time until the next due host, capped
+            // at 30 s so a profile edit is picked up within 30 s
+            // even when the next prime is minutes away.
+            delay(nextDelayMs(targets, lastPrime, System.currentTimeMillis()))
             coroutineContext.ensureActive()
         }
     }

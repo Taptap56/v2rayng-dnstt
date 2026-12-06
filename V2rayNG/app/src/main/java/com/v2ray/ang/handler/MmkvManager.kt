@@ -46,6 +46,11 @@ object MmkvManager {
     private const val ID_ASSET = "ASSET"
     private const val ID_SETTING = "SETTING"
     private const val KEY_SELECTED_SERVER = "SELECTED_SERVER"
+    /** Monotonic version of the profile list: bumped on every
+     * profile save, import, or removal, so a reader (the Pemicu
+     * loop) can tell whether the list changed with a single cheap
+     * MMKV read instead of decoding every profile. */
+    private const val KEY_PROFILES_VERSION = "PROFILES_VERSION"
     private const val KEY_ANG_CONFIGS = "ANG_CONFIGS"
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
     private const val KEY_SUB_IDS = "SUB_IDS"
@@ -98,6 +103,22 @@ object MmkvManager {
 
     private fun requireStorageWrite(success: Boolean, message: String) {
         if (!success) throw ProfileStorageException(message)
+    }
+
+    /** The current profile-list version (0 when no profile was
+     * ever written). A single MMKV long read — the cheap check
+     * the Pemicu loop uses to decide whether to re-decode the
+     * profiles. */
+    fun profilesVersion(): Long = mainStorage.decodeLong(KEY_PROFILES_VERSION, 0L)
+
+    /**
+     * Bumps the profile-list version. Must be called while
+     * holding [withProfileIndexLock] so the read-modify-write is
+     * atomic across processes (the UI process writes profiles
+     * while the daemon process reads the version).
+     */
+    private fun bumpProfilesVersion() {
+        mainStorage.encode(KEY_PROFILES_VERSION, profilesVersion() + 1)
     }
 
     private fun persistServerList(serverList: List<String>, subscriptionId: String): Boolean {
@@ -197,6 +218,10 @@ object MmkvManager {
     fun encodeServerList(serverList: MutableList<String>, subscriptionId: String) {
         withProfileIndexLock {
             persistServerList(serverList, subscriptionId)
+            // The index changed (add/remove/reorder/sort): the
+            // profile set the Pemicu loop enumerates may have
+            // changed too. (Removals go through here as well.)
+            bumpProfilesVersion()
         }
     }
 
@@ -292,6 +317,7 @@ object MmkvManager {
                     )
                 }
             }
+            bumpProfilesVersion()
         }
 
         return key
@@ -364,6 +390,13 @@ object MmkvManager {
                 persistServerList(serverList, subscriptionId),
                 "Failed to publish profile index",
             )
+            // Profiles + index are written: the profile list
+            // changed (import/subscription update). Bump before
+            // the early return below so it is covered on both
+            // exits; the payload cleanup after it only deletes
+            // replaced payloads, which are already out of the
+            // published index.
+            bumpProfilesVersion()
             replacementSelection?.let { guid ->
                 requireStorageWrite(
                     mainStorage.encode(KEY_SELECTED_SERVER, guid),

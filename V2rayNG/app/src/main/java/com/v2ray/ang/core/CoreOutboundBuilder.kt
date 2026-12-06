@@ -788,6 +788,23 @@ object CoreOutboundBuilder {
         }
 
         val domain = HttpUtil.toIdnDomain(profileItem.server.orEmpty())
+        // v7: per-entry Resolver (port TB v1.0.117) — when set, this
+        // entry's domain is resolved via that DNS (IP or IP:port)
+        // and the IP is used, independent of the global resolve
+        // method and of Pemicu. The SNI stays the domain (it is
+        // computed separately from profileItem.server), like Tapp.
+        // Best-effort: any failure falls back to the domain, so a
+        // dead resolver never blocks the connect.
+        profileItem.resolver?.let { raw ->
+            HttpUtil.parseResolver(raw)?.let { (host, port) ->
+                val ips = HttpUtil.resolveHostViaDnsServer(
+                    domain, host, port,
+                    MmkvManager.decodeSettingsBool(AppConfig.PREF_PREFER_IPV6)
+                )
+                if (!ips.isNullOrEmpty()) return ips.first()
+                LogUtil.w(AppConfig.TAG, "Resolver $host:$port did not answer for $domain, using domain")
+            }
+        }
         if (MmkvManager.decodeSettingsString(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD) != "2") {
             return domain
         }
