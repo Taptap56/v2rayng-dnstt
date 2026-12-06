@@ -67,6 +67,11 @@ open class FmtBase {
      * The Resolver (operator DNS) never travels in a link, on
      * either side, by design.
      *
+     * 1FTunnel links carry the NS + pubkey as bare "slowdns" /
+     * "slowdnskey" instead — read as the lowest-priority
+     * fallback (explicit slowdns_* / dnstt_* keys always win),
+     * mirroring TaptapApp-Go v1.0.30. Export keeps writing the
+     * Tapp names only (see putSlowdnsQuery).
      * markEnabled: when false, the DNSTT fields are read but
      * dnsttEnabled is left alone — SSH keeps dnsttEnabled off
      * (ProfileItem.isSshSlowDns: type + NS + pubkey + layers). */
@@ -88,12 +93,12 @@ open class FmtBase {
         if (markEnabled && (enabled == "1" || enabled == "true")) {
             config.dnsttEnabled = true
         }
-        val ns = queryParam["slowdns_ns"] ?: queryParam["dnstt_ns"]
+        val ns = queryParam["slowdns_ns"] ?: queryParam["dnstt_ns"] ?: queryParam["slowdns"]
         if (!ns.isNullOrBlank()) {
             config.dnsttNS = ns
             if (markEnabled) config.dnsttEnabled = true
         }
-        val pubkey = queryParam["slowdns_pubkey"] ?: queryParam["dnstt_pubkey"]
+        val pubkey = queryParam["slowdns_pubkey"] ?: queryParam["dnstt_pubkey"] ?: queryParam["slowdnskey"]
         if (!pubkey.isNullOrBlank()) {
             config.dnsttPubkey = pubkey
             if (markEnabled) config.dnsttEnabled = true

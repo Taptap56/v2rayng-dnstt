@@ -110,9 +110,9 @@ object VmessFmt : FmtBase() {
         if (slowdnsEnabled == "1" || slowdnsEnabled == "true") {
             config.dnsttEnabled = true
         }
-        val ns = vmessQRCode.slowdns_ns ?: vmessQRCode.dnstt_ns
+        val ns = vmessQRCode.slowdns_ns ?: vmessQRCode.dnstt_ns ?: vmessQRCode.slowdns
         config.dnsttNS = ns?.nullIfBlank()
-        val pubkey = vmessQRCode.slowdns_pubkey ?: vmessQRCode.dnstt_pubkey
+        val pubkey = vmessQRCode.slowdns_pubkey ?: vmessQRCode.dnstt_pubkey ?: vmessQRCode.slowdnskey
         config.dnsttPubkey = pubkey?.nullIfBlank()
         val resolver = vmessQRCode.slowdns_resolver ?: vmessQRCode.dnstt_resolver
         config.dnsttResolver = resolver?.nullIfBlank()

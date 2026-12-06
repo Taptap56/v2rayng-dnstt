@@ -30,6 +30,12 @@ data class VmessQRCode(
     var slowdns_resolver: String? = null,
     var slowdns_ns: String? = null,
     var slowdns_pubkey: String? = null,
+    // 1FTunnel JSON names ("slowdns" = NS, "slowdnskey" =
+    // pubkey). Read-only fallback, never written — export keeps
+    // the Tapp slowdns_* names (see VmessFmt.toUri), mirroring
+    // TaptapApp-Go v1.0.30.
+    var slowdns: String? = null,
+    var slowdnskey: String? = null,
     var dnstt_ns: String? = null,
     var dnstt_pubkey: String? = null,
     var dnstt_resolver: String? = null,
