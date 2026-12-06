@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -441,6 +444,67 @@ abstract class BaseServerActivity : BaseComponentActivity() {
     }
 
     /**
+     * Pemicu section (like Tapp): the primer fields — domain,
+     * port, interval — plus the Resolver, visibly grouped in one
+     * card with a "Pemicu" title, so the Resolver is SEEN inside
+     * the Pemicu section instead of as a loose field at the end
+     * of the form. The previous layout (a04837eb) only moved the
+     * Resolver call inside the `pemicuEnabled` block: the emitted
+     * order was identical (it already followed the interval
+     * field), so nothing looked different on the phone. The card
+     * is the visible grouping. One shared state
+     * ([ServerUiState.resolver]); no state or link behaviour
+     * changed. Used by [XrayMethodFields] and
+     * `ServerSshActivity.SshMethodFields`.
+     */
+    @Composable
+    protected fun PemicuSection(state: ServerUiState) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(bottom = 8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.server_lab_pemicu),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = 4.dp
+                    )
+                )
+                FormTextField(
+                    stringResource(R.string.server_lab_pemicu_domain),
+                    state.pemicuDomain,
+                    { state.pemicuDomain = it }
+                )
+                FormTextField(
+                    stringResource(R.string.server_lab_pemicu_port),
+                    state.pemicuPort,
+                    { state.pemicuPort = it },
+                    keyboardType = KeyboardType.Number,
+                    placeholder = stringResource(R.string.server_hint_pemicu_port),
+                )
+                FormTextField(
+                    stringResource(R.string.server_lab_pemicu_interval),
+                    state.pemicuInterval,
+                    { state.pemicuInterval = it },
+                    keyboardType = KeyboardType.Number,
+                )
+                // Resolver, inside the Pemicu card like Tapp.
+                ResolverField(state)
+            }
+        }
+    }
+
+    /**
      * Xray method fields (VMess/VLESS/Trojan/Shadowsocks): the method
      * layers as multi-select chips, same layout as the SSH method
      * section (SshMethodFields) — a "Xray method" label plus a FlowRow
@@ -491,26 +555,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
             )
         }
         if (state.pemicuEnabled) {
-            FormTextField(
-                stringResource(R.string.server_lab_pemicu_domain),
-                state.pemicuDomain,
-                { state.pemicuDomain = it }
-            )
-            FormTextField(
-                stringResource(R.string.server_lab_pemicu_port),
-                state.pemicuPort,
-                { state.pemicuPort = it },
-                keyboardType = KeyboardType.Number,
-                placeholder = stringResource(R.string.server_hint_pemicu_port),
-            )
-            FormTextField(
-                stringResource(R.string.server_lab_pemicu_interval),
-                state.pemicuInterval,
-                { state.pemicuInterval = it },
-                keyboardType = KeyboardType.Number,
-            )
-            // Resolver, inside the Pemicu section like Tapp.
-            ResolverField(state)
+            PemicuSection(state)
         }
         // Resolver when Pemicu is off: shown at the end of the
         // method fields, so it stays visible (it works WITHOUT

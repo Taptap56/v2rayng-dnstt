@@ -11,7 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -148,27 +147,10 @@ class ServerSshActivity : BaseServerActivity() {
         // domain is required, the port defaults to 443, the
         // interval defaults to 15 s. An empty domain means the
         // entry is not primed (no fallback to the entry address).
+        // The fields render as one card (PemicuSection) so the
+        // Resolver is visibly inside the Pemicu section.
         if (state.pemicuEnabled) {
-            FormTextField(
-                stringResource(R.string.server_lab_pemicu_domain),
-                state.pemicuDomain,
-                { state.pemicuDomain = it }
-            )
-            FormTextField(
-                stringResource(R.string.server_lab_pemicu_port),
-                state.pemicuPort,
-                { state.pemicuPort = it },
-                keyboardType = KeyboardType.Number,
-                placeholder = stringResource(R.string.server_hint_pemicu_port),
-            )
-            FormTextField(
-                stringResource(R.string.server_lab_pemicu_interval),
-                state.pemicuInterval,
-                { state.pemicuInterval = it },
-                keyboardType = KeyboardType.Number,
-            )
-            // Resolver, inside the Pemicu section like Tapp.
-            ResolverField(state)
+            PemicuSection(state)
         }
         // Resolver when Pemicu is off: shown at its usual spot,
         // so it stays visible (it works WITHOUT Pemicu) and is
