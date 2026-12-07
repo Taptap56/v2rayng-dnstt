@@ -129,21 +129,27 @@ object CoreOutboundBuilder {
      */
     /**
      * Picks the DNSTT resolver string for the config (v7-fix8: an
-     * empty DNSTT resolver means "operator DNS", like 1FTunnel).
+     * empty DNSTT resolver means "operator DNS", like 1FTunnel;
+     * v7-fix12: ALL discovered operator DNS, comma-separated,
+     * like 1FTunnel's auto resolver — the core fans the query
+     * out to every resolver and takes the first response).
      * The entry's own resolver wins as typed; when it is blank,
-     * discovered operator DNS server is used; when none was
-     * discovered, null — the core then falls back to its built-in
-     * default (1.1.1.1:53), so the entry can still connect. Pure
-     * so the mapping stays unit-testable on plain JVM tests; the
-     * operator discovery itself lives with the callers.
+     * every discovered operator DNS server is used; when none
+     * was discovered, null — the core then falls back to its
+     * built-in default (1.1.1.1:53), so the entry can still
+     * connect. Pure so the mapping stays unit-testable on plain
+     * JVM tests; the operator discovery itself lives with the
+     * callers.
      */
     internal fun dnsttResolverFor(
         profileItem: ProfileItem,
         operatorDns: List<Pair<String, Int>>,
     ): String? {
         profileItem.dnsttResolver.nullIfBlank()?.let { return it }
-        val (host, port) = operatorDns.firstOrNull() ?: return null
-        return if (host.contains(':')) "[$host]:$port" else "$host:$port"
+        if (operatorDns.isEmpty()) return null
+        return operatorDns.joinToString(",") { (host, port) ->
+            if (host.contains(':')) "[$host]:$port" else "$host:$port"
+        }
     }
 
     /**

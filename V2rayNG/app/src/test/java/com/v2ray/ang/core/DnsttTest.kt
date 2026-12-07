@@ -192,6 +192,43 @@ class DnsttTest {
         assertEquals("112.215.198.248:53", outbound.settings?.dnsttResolver)
     }
 
+    // v7-fix12: an empty DNSTT resolver sends ALL discovered
+    // operator DNS, comma-separated (1FTunnel auto), not just
+    // the first — the core fans out to every resolver and takes
+    // the first response.
+
+    @Test
+    fun dnsttResolverForJoinsAllOperatorDns() {
+        assertEquals(
+            "112.215.198.248:53,8.8.8.8:53,1.1.1.1:53",
+            CoreOutboundBuilder.dnsttResolverFor(
+                dnsttProfile(resolver = null),
+                listOf("112.215.198.248" to 53, "8.8.8.8" to 53, "1.1.1.1" to 53),
+            ),
+        )
+    }
+
+    @Test
+    fun dnsttResolverForBracketsIpv6InMultiResolverList() {
+        assertEquals(
+            "112.215.198.248:53,[2001:db8::1]:53",
+            CoreOutboundBuilder.dnsttResolverFor(
+                dnsttProfile(resolver = null),
+                listOf("112.215.198.248" to 53, "2001:db8::1" to 53),
+            ),
+        )
+    }
+
+    @Test
+    fun dnsttOutboundUsesAllOperatorDnsWhenResolverBlank() {
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(
+            dnsttProfile(resolver = null),
+            listOf("112.215.198.248" to 53, "8.8.8.8" to 53),
+        )
+
+        assertEquals("112.215.198.248:53,8.8.8.8:53", outbound.settings?.dnsttResolver)
+    }
+
     @Test
     fun dnsttOutboundKeepsEntryResolverOverOperatorDns() {
         val outbound = CoreOutboundBuilder.createDnsttOutbound(
