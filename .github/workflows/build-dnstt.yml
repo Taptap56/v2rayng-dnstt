@@ -126,7 +126,7 @@ jobs:
           --tests "com.v2ray.ang.core.PemicuTest" \
           --tests "com.v2ray.ang.ui.server.ServerUiStatePemicuTest" \
           --tests "com.v2ray.ang.HttpUtilTest" \
-          --tests "com.v2ray.ang.ui.server.ServerUiStateResolverTest" \
+          --tests "com.v2ray.ang.ui.server.ServerUiStateResolverRemovedTest" \
           --tests "com.v2ray.ang.fmt.VmessFmtTest" \
           --tests "com.v2ray.ang.fmt.VlessFmtTest" \
           --tests "com.v2ray.ang.fmt.SshFmtTest" \

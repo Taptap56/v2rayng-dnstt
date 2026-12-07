@@ -420,37 +420,15 @@ abstract class BaseServerActivity : BaseComponentActivity() {
     }
 
     /**
-     * Resolver (port TB v1.0.117): the DNS server used to
-     * pre-resolve this entry's server domain. It works WITHOUT
-     * Pemicu (independent of the primer). Empty = operator DNS
-     * (the existing behaviour). Rendered ONLY inside the Pemicu
-     * section (like Tapp): when Pemicu is off the field is not
-     * shown at all — the value stays in [ServerUiState.resolver]
-     * and is kept across toggles and saves. Both call sites share
-     * the same state.
-     */
-    @Composable
-    protected fun ResolverField(state: ServerUiState) {
-        FormTextField(
-            stringResource(R.string.server_lab_resolver),
-            state.resolver,
-            { state.resolver = it },
-            placeholder = stringResource(R.string.server_hint_resolver),
-        )
-    }
-
-    /**
      * Pemicu section (like Tapp): the primer fields — domain,
-     * port, interval — plus the Resolver, rendered as plain
-     * fields in the flat form (the same look as the DNSTT
-     * fields), under a plain "Pemicu" section label with no
-     * card, background, or rounded corners. The fix3 card
-     * (surfaceContainerLow) looked different in size and colour
-     * from the other fields, so it was removed; the grouping is
-     * the label plus the field order, as before fix3. One shared
-     * state ([ServerUiState.resolver]); no state or link
-     * behaviour changed. Used by [XrayMethodFields] and
-     * `ServerSshActivity.SshMethodFields`.
+     * port, interval — rendered as plain fields in the flat
+     * form (the same look as the DNSTT fields), under a plain
+     * "Pemicu" section label with no card, background, or
+     * rounded corners. The fix3 card (surfaceContainerLow)
+     * looked different in size and colour from the other
+     * fields, so it was removed; the grouping is the label
+     * plus the field order, as before fix3. Used by
+     * [XrayMethodFields] and `ServerSshActivity.SshMethodFields`.
      */
     @Composable
     protected fun PemicuSection(state: ServerUiState) {
@@ -478,8 +456,6 @@ abstract class BaseServerActivity : BaseComponentActivity() {
             { state.pemicuInterval = it },
             keyboardType = KeyboardType.Number,
         )
-        // Resolver, inside the Pemicu section like Tapp.
-        ResolverField(state)
     }
 
     /**

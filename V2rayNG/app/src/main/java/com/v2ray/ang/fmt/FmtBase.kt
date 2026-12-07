@@ -64,8 +64,6 @@ open class FmtBase {
      * Tapp without loss and a Tapp link imports here.
      * "slowdns_kcp_window"/"slowdns_mtu" have no field on
      * ProfileItem and are not carried (see FmtBase doc).
-     * The Resolver (operator DNS) never travels in a link, on
-     * either side, by design.
      *
      * 1FTunnel links carry the NS + pubkey as bare "slowdns" /
      * "slowdnskey" instead — read as the lowest-priority

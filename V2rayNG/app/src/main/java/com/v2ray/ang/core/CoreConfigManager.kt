@@ -326,8 +326,7 @@ object CoreConfigManager {
         val dnsttTag = AppConfig.TAG_DNSTT
         if (dnsttTag !in existingTags) {
             // v7-fix8: an empty DNSTT resolver means "operator DNS"
-            // (like 1FTunnel, and like the per-entry Resolver in
-            // Pemicu). Discover the operator servers only when the
+            // (like 1FTunnel). Discover the operator servers only
             // entry left it blank, so a filled resolver never pays
             // the discovery cost. Discovery never throws and returns
             // an empty list on failure; with no operator DNS the
