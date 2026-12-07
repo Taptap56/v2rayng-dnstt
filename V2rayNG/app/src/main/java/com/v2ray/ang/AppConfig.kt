@@ -129,7 +129,13 @@ object AppConfig {
      * here. */
     const val TAG_DNSTT = "dnstt"
     const val DNSTT_DEFAULT_RESOLVER = "1.1.1.1:53"
-    const val DNSTT_DEFAULT_KCP_WINDOW = 512
+    // v7-fix10: 64 = QueueSize/2, the stock dnstt-client default
+    // (SetWindowSize(QueueSize/2), QueueSize = 128). 512 overflowed
+    // the fork's 128-packet send queue, which silently drops the
+    // excess while KCP believes it was sent; the loss only recovers
+    // via RTO, collapsing bulk throughput (1FTunnel 9.85 vs v2rayNG
+    // 3.80 Mbps on the same entry).
+    const val DNSTT_DEFAULT_KCP_WINDOW = 64
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
     // 1F/1FT2 (1FTunnel): 1F = SVCB (QTYPE 64), 1FT2 = HTTPS

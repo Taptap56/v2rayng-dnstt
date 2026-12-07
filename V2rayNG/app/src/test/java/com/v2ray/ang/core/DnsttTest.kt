@@ -71,6 +71,17 @@ class DnsttTest {
         assertEquals("null", outbound.settings?.dnsttRecordType)
     }
 
+    // v7-fix10: the KCP window must be the stock dnstt-client
+    // default (QueueSize/2 = 64). 512 overflowed the fork's
+    // 128-packet send queue, which silently drops the excess while
+    // KCP believes it was sent, and the loss only recovers via RTO.
+    @Test
+    fun dnsttDefaultKcpWindowMatchesStockClient() {
+        assertEquals(64, AppConfig.DNSTT_DEFAULT_KCP_WINDOW)
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile())
+        assertEquals(64, outbound.settings?.dnsttKcpWindow)
+    }
+
     @Test
     fun dnsttOutboundOmitsRecordTypeWhenUnset() {
         val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile())
