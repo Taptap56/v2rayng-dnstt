@@ -24,11 +24,15 @@ import org.junit.jupiter.api.Test
  */
 class ServerUiStateResolverRemovedTest {
 
-    /** A fix10 VLESS profile as stored, with the removed field. */
+    /** A fix10 VLESS profile as stored, with the removed field.
+     * subscriptionId is included because Gson leaves an absent
+     * non-null field null, and ProfileItem.copy() re-checks it —
+     * without it the re-save below NPEs (CI run 47891484475). */
     private val fix10ProfileJson = """
         {
           "configVersion": 4,
           "configType": "VLESS",
+          "subscriptionId": "",
           "remarks": "vless",
           "server": "example.com",
           "serverPort": "443",
