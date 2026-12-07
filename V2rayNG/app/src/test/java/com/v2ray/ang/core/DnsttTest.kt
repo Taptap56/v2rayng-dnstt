@@ -17,6 +17,7 @@ class DnsttTest {
         pubkey: String? = "a".repeat(64),
         resolver: String? = null,
         recordType: String? = null,
+        kcpWindow: Int? = null,
     ) = ProfileItem(
         configType = EConfigType.VMESS,
         dnsttEnabled = enabled,
@@ -24,6 +25,7 @@ class DnsttTest {
         dnsttPubkey = pubkey,
         dnsttResolver = resolver,
         dnsttRecordType = recordType,
+        dnsttKcpWindow = kcpWindow,
     )
 
     @Test
@@ -53,6 +55,7 @@ class DnsttTest {
         assertNull(profile.dnsttPubkey)
         assertNull(profile.dnsttResolver)
         assertNull(profile.dnsttRecordType)
+        assertNull(profile.dnsttKcpWindow)
         assertFalse(profile.isDnsttEnabled())
     }
 
@@ -71,15 +74,50 @@ class DnsttTest {
         assertEquals("null", outbound.settings?.dnsttRecordType)
     }
 
-    // v7-fix10: the KCP window must be the stock dnstt-client
-    // default (QueueSize/2 = 64). 512 overflowed the fork's
-    // 128-packet send queue, which silently drops the excess while
-    // KCP believes it was sent, and the loss only recovers via RTO.
+    // v7-fix11: the KCP window is per-entry editable (empty =
+    // default 512). fix10 set the default to 64 (QueueSize/2,
+    // the stock dnstt-client default), but the phone test said
+    // otherwise: fix8 (512) did 3.80 Mbps, fix10 (64) only 2.64
+    // Mbps on the same entry. A small window also caps in-flight
+    // segments, so 64 can throttle more than the drops it avoids.
     @Test
-    fun dnsttDefaultKcpWindowMatchesStockClient() {
-        assertEquals(64, AppConfig.DNSTT_DEFAULT_KCP_WINDOW)
+    fun dnsttDefaultKcpWindowIs512() {
+        assertEquals(512, AppConfig.DNSTT_DEFAULT_KCP_WINDOW)
         val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile())
-        assertEquals(64, outbound.settings?.dnsttKcpWindow)
+        assertEquals(512, outbound.settings?.dnsttKcpWindow)
+    }
+
+    @Test
+    fun dnsttKcpWindowForUsesEntryWindowWhenSet() {
+        assertEquals(128, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 128)))
+        assertEquals(64, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 64)))
+    }
+
+    @Test
+    fun dnsttKcpWindowForDefaultsWhenUnsetOrInvalid() {
+        assertEquals(512, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = null)))
+        assertEquals(512, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 0)))
+        assertEquals(512, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = -5)))
+    }
+
+    @Test
+    fun dnsttKcpWindowForClampsToRange() {
+        assertEquals(16, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 1)))
+        assertEquals(16, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 15)))
+        assertEquals(2048, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 2048)))
+        assertEquals(2048, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 5000)))
+    }
+
+    @Test
+    fun dnsttOutboundUsesEntryKcpWindow() {
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile(kcpWindow = 256))
+        assertEquals(256, outbound.settings?.dnsttKcpWindow)
+    }
+
+    @Test
+    fun dnsttOutboundClampsEntryKcpWindow() {
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile(kcpWindow = 9999))
+        assertEquals(2048, outbound.settings?.dnsttKcpWindow)
     }
 
     @Test

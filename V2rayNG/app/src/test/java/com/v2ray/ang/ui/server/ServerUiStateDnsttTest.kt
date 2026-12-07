@@ -17,6 +17,7 @@ class ServerUiStateDnsttTest {
         dnsttPubkey = "b".repeat(64),
         dnsttResolver = "1.1.1.1:53",
         dnsttRecordType = "null",
+        dnsttKcpWindow = 256,
     )
 
     @Test
@@ -28,6 +29,7 @@ class ServerUiStateDnsttTest {
         assertEquals("b".repeat(64), state.dnsttPubkey)
         assertEquals("1.1.1.1:53", state.dnsttResolver)
         assertEquals("null", state.dnsttRecordType)
+        assertEquals("256", state.dnsttKcpWindow)
 
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
         assertEquals(true, restored.dnsttEnabled)
@@ -35,6 +37,7 @@ class ServerUiStateDnsttTest {
         assertEquals("b".repeat(64), restored.dnsttPubkey)
         assertEquals("1.1.1.1:53", restored.dnsttResolver)
         assertEquals("null", restored.dnsttRecordType)
+        assertEquals(256, restored.dnsttKcpWindow)
     }
 
     @Test
@@ -48,6 +51,9 @@ class ServerUiStateDnsttTest {
         // The record type defaults to TXT (the core default) even
         // when the profile never stored one.
         assertEquals("txt", state.dnsttRecordType)
+        // The window defaults to empty (default 512) when the
+        // profile never stored one.
+        assertEquals("", state.dnsttKcpWindow)
 
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
         assertEquals(false, restored.dnsttEnabled)
@@ -55,6 +61,17 @@ class ServerUiStateDnsttTest {
         assertNull(restored.dnsttPubkey)
         assertNull(restored.dnsttResolver)
         assertEquals("txt", restored.dnsttRecordType)
+        assertNull(restored.dnsttKcpWindow)
+    }
+
+    @Test
+    fun dnsttKcpWindowInvalidTextIsStoredAsNull() {
+        val state = ServerUiState.fromProfileItem(dnsttProfile()).apply {
+            dnsttKcpWindow = "abc"
+        }
+
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
+        assertNull(restored.dnsttKcpWindow)
     }
 
     @Test

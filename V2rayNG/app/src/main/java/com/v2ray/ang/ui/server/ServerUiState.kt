@@ -73,6 +73,7 @@ class ServerUiState(
     dnsttPubkey: String = "",
     dnsttResolver: String = "",
     dnsttRecordType: String = DNSTT_DEFAULT_RECORD_TYPE,
+    dnsttKcpWindow: String = "",
     oneringEnabled: Boolean = false,
     oneringBug: String = "",
     pemicuEnabled: Boolean = false,
@@ -143,6 +144,7 @@ class ServerUiState(
     var dnsttPubkey by mutableStateOf(dnsttPubkey)
     var dnsttResolver by mutableStateOf(dnsttResolver)
     var dnsttRecordType by mutableStateOf(dnsttRecordType)
+    var dnsttKcpWindow by mutableStateOf(dnsttKcpWindow)
     var oneringEnabled by mutableStateOf(oneringEnabled)
     var oneringBug by mutableStateOf(oneringBug)
     var pemicuEnabled by mutableStateOf(pemicuEnabled)
@@ -238,6 +240,10 @@ class ServerUiState(
             dnsttPubkey = dnsttPubkey.nullIfBlank(),
             dnsttResolver = dnsttResolver.nullIfBlank(),
             dnsttRecordType = dnsttRecordType.ifBlank { DNSTT_DEFAULT_RECORD_TYPE },
+            // Stored raw (like kcpMtu/kcpTti/pemicuInterval): a
+            // non-numeric edit becomes null (default 512) and the
+            // 16..2048 clamp happens when building the outbound.
+            dnsttKcpWindow = dnsttKcpWindow.toIntOrNull(),
             oneringEnabled = oneringEnabled,
             oneringBug = oneringBug.nullIfBlank(),
             pemicuEnabled = pemicuEnabled,
@@ -327,6 +333,7 @@ class ServerUiState(
                 dnsttRecordType = normalizeDnsttRecordType(
                     initialConfig.dnsttRecordType?.takeIf { it.isNotBlank() }
                 ),
+                dnsttKcpWindow = initialConfig.dnsttKcpWindow?.toString() ?: "",
                 oneringEnabled = initialConfig.oneringEnabled == true,
                 oneringBug = initialConfig.oneringBug ?: "",
                 pemicuEnabled = initialConfig.pemicuEnabled == true,

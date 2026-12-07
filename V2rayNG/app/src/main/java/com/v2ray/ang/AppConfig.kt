@@ -129,13 +129,23 @@ object AppConfig {
      * here. */
     const val TAG_DNSTT = "dnstt"
     const val DNSTT_DEFAULT_RESOLVER = "1.1.1.1:53"
-    // v7-fix10: 64 = QueueSize/2, the stock dnstt-client default
-    // (SetWindowSize(QueueSize/2), QueueSize = 128). 512 overflowed
-    // the fork's 128-packet send queue, which silently drops the
-    // excess while KCP believes it was sent; the loss only recovers
-    // via RTO, collapsing bulk throughput (1FTunnel 9.85 vs v2rayNG
-    // 3.80 Mbps on the same entry).
-    const val DNSTT_DEFAULT_KCP_WINDOW = 64
+    // v7-fix11: 512 again (the fix8 value). fix10 set 64 =
+    // QueueSize/2, the stock dnstt-client default, because 512
+    // overflowed the fork's 128-packet send queue, which silently
+    // drops the excess while KCP believes it was sent (loss only
+    // recovers via RTO). But the phone test said otherwise: fix8
+    // (512) did 3.80 Mbps, fix10 (64) only 2.64 Mbps on the same
+    // entry. A small window also caps in-flight segments, so 64
+    // can throttle more than the drops it avoids. The window is
+    // now per-entry editable (ProfileItem.dnsttKcpWindow, empty =
+    // this default), so the user can tune it himself instead of
+    // waiting for a rebuild per value.
+    const val DNSTT_DEFAULT_KCP_WINDOW = 512
+    // Per-entry window clamp (CoreOutboundBuilder.dnsttKcpWindowFor):
+    // a stored value below the min or above the max is clamped;
+    // null, zero, or negative falls back to the default above.
+    const val DNSTT_KCP_WINDOW_MIN = 16
+    const val DNSTT_KCP_WINDOW_MAX = 2048
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
     // 1F/1FT2 (1FTunnel): 1F = SVCB (QTYPE 64), 1FT2 = HTTPS

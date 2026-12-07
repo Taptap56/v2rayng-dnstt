@@ -26,6 +26,7 @@ class SshTest {
         pubkey: String? = "a".repeat(64),
         resolver: String? = null,
         recordType: String? = null,
+        kcpWindow: Int? = null,
     ) = ProfileItem(
         configType = EConfigType.SSH,
         server = server,
@@ -37,6 +38,7 @@ class SshTest {
         dnsttPubkey = pubkey,
         dnsttResolver = resolver,
         dnsttRecordType = recordType,
+        dnsttKcpWindow = kcpWindow,
     )
 
     @Test
@@ -109,6 +111,22 @@ class SshTest {
         )!!
 
         assertEquals("8.8.8.8", outbound.settings?.dnsttResolver)
+    }
+
+    // v7-fix11: the per-entry KCP window also applies to the
+    // SSH SlowDNS path (same helper as the DNSTT outbound).
+    @Test
+    fun sshOutboundUsesEntryKcpWindow() {
+        val outbound = CoreOutboundBuilder.toOutboundSsh(sshProfile(kcpWindow = 256))!!
+
+        assertEquals(256, outbound.settings?.dnsttKcpWindow)
+    }
+
+    @Test
+    fun sshOutboundClampsEntryKcpWindow() {
+        val outbound = CoreOutboundBuilder.toOutboundSsh(sshProfile(kcpWindow = 9999))!!
+
+        assertEquals(2048, outbound.settings?.dnsttKcpWindow)
     }
 
     @Test

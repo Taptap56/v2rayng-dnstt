@@ -146,6 +146,20 @@ object CoreOutboundBuilder {
         return if (host.contains(':')) "[$host]:$port" else "$host:$port"
     }
 
+    /**
+     * Effective DNSTT KCP window for the config (v7-fix11:
+     * per-entry, editable in the SlowDNS section). The entry's
+     * own window wins as typed; when it is null, zero, or
+     * negative the default (512) applies; a positive value
+     * outside 16..2048 is clamped to that range. Pure so the
+     * mapping stays unit-testable on plain JVM tests.
+     */
+    internal fun dnsttKcpWindowFor(profileItem: ProfileItem): Int {
+        val stored = profileItem.dnsttKcpWindow ?: return AppConfig.DNSTT_DEFAULT_KCP_WINDOW
+        if (stored <= 0) return AppConfig.DNSTT_DEFAULT_KCP_WINDOW
+        return stored.coerceIn(AppConfig.DNSTT_KCP_WINDOW_MIN, AppConfig.DNSTT_KCP_WINDOW_MAX)
+    }
+
     internal fun createDnsttOutbound(
         profileItem: ProfileItem,
         operatorDns: List<Pair<String, Int>> = emptyList(),
@@ -157,7 +171,7 @@ object CoreOutboundBuilder {
                 dnsttNs = profileItem.dnsttNS.nullIfBlank(),
                 dnsttPubkey = profileItem.dnsttPubkey.nullIfBlank(),
                 dnsttResolver = dnsttResolverFor(profileItem, operatorDns),
-                dnsttKcpWindow = AppConfig.DNSTT_DEFAULT_KCP_WINDOW,
+                dnsttKcpWindow = dnsttKcpWindowFor(profileItem),
                 dnsttRecordType = profileItem.dnsttRecordType.nullIfBlank()
             ),
             streamSettings = OutboundBean.StreamSettingsBean()
@@ -325,7 +339,7 @@ object CoreOutboundBuilder {
                 settings.dnsttPubkey = profileItem.dnsttPubkey.nullIfBlank()
                 settings.dnsttResolver = dnsttResolverFor(profileItem, operatorDns)
                 settings.dnsttRecordType = profileItem.dnsttRecordType.nullIfBlank()
-                settings.dnsttKcpWindow = AppConfig.DNSTT_DEFAULT_KCP_WINDOW
+                settings.dnsttKcpWindow = dnsttKcpWindowFor(profileItem)
             }
             // HTTP Custom style transport layers (combinable; no
             // layer on = direct TCP). The effective flags migrate
