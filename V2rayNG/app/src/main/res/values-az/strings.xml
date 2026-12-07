@@ -99,7 +99,7 @@
     <string name="server_lab_dnstt_resolver">DNSTT resolver</string>
     <string name="server_hint_dnstt_resolver">1.1.1.1:53</string>
     <string name="server_lab_dnstt_kcp_window">KCP window</string>
-    <string name="server_hint_dnstt_kcp_window">(kosong = 512)</string>
+    <string name="server_hint_dnstt_kcp_window">(kosong = 4096)</string>
     <string name="server_hint_pemicu_port">443</string>
     <string name="server_lab_dnstt_record_type">DNSTT type</string>
     <string name="server_lab_ssh_username">İstifadəçi adı</string>

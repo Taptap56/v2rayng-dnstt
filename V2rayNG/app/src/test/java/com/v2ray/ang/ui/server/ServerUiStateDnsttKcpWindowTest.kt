@@ -14,13 +14,13 @@ import org.junit.jupiter.api.Test
 
 /**
  * v7-fix11: the DNSTT KCP window is per-entry editable
- * (ProfileItem.dnsttKcpWindow; empty = default 512, clamped
- * 16..2048 when building the outbound).
+ * (ProfileItem.dnsttKcpWindow; empty = default 4096, clamped
+ * 16..8192 when building the outbound).
  *
  * Migration: profiles are stored as plain Gson JSON
  * (MmkvManager/JsonUtil.fromJsonSafe). A fix9/fix10 profile has
  * no "dnsttKcpWindow" key, so Gson reads it as null and the
- * outbound falls back to the default 512; a profile that does
+ * outbound falls back to the default 4096; a profile that does
  * carry the key keeps it through load, edit, and re-save.
  */
 class ServerUiStateDnsttKcpWindowTest {
@@ -60,7 +60,7 @@ class ServerUiStateDnsttKcpWindowTest {
     )
 
     @Test
-    fun fix10ProfileWithoutWindowLoadsCleanlyAndDefaultsTo512() {
+    fun fix10ProfileWithoutWindowLoadsCleanlyAndDefaultsTo4096() {
         val parsed = JsonUtil.fromJsonSafe(fix10ProfileJson, ProfileItem::class.java)
         assertNotNull(parsed)
         val profile = parsed!!
@@ -70,11 +70,11 @@ class ServerUiStateDnsttKcpWindowTest {
         assertNull(profile.dnsttKcpWindow)
 
         // The editor shows an empty window field, and the
-        // outbound falls back to the default 512.
+        // outbound falls back to the default 4096.
         val state = ServerUiState.fromProfileItem(profile)
         assertEquals("", state.dnsttKcpWindow)
         val outbound = CoreOutboundBuilder.createDnsttOutbound(profile)
-        assertEquals(512, outbound.settings?.dnsttKcpWindow)
+        assertEquals(4096, outbound.settings?.dnsttKcpWindow)
 
         // A re-save keeps the profile without the key (empty
         // still means default).

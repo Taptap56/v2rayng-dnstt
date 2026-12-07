@@ -81,10 +81,10 @@ class DnsttTest {
     // Mbps on the same entry. A small window also caps in-flight
     // segments, so 64 can throttle more than the drops it avoids.
     @Test
-    fun dnsttDefaultKcpWindowIs512() {
-        assertEquals(512, AppConfig.DNSTT_DEFAULT_KCP_WINDOW)
+    fun dnsttDefaultKcpWindowIs4096() {
+        assertEquals(4096, AppConfig.DNSTT_DEFAULT_KCP_WINDOW)
         val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile())
-        assertEquals(512, outbound.settings?.dnsttKcpWindow)
+        assertEquals(4096, outbound.settings?.dnsttKcpWindow)
     }
 
     @Test
@@ -95,17 +95,17 @@ class DnsttTest {
 
     @Test
     fun dnsttKcpWindowForDefaultsWhenUnsetOrInvalid() {
-        assertEquals(512, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = null)))
-        assertEquals(512, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 0)))
-        assertEquals(512, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = -5)))
+        assertEquals(4096, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = null)))
+        assertEquals(4096, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 0)))
+        assertEquals(4096, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = -5)))
     }
 
     @Test
     fun dnsttKcpWindowForClampsToRange() {
         assertEquals(16, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 1)))
         assertEquals(16, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 15)))
-        assertEquals(2048, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 2048)))
-        assertEquals(2048, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 5000)))
+        assertEquals(8192, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 8192)))
+        assertEquals(8192, CoreOutboundBuilder.dnsttKcpWindowFor(dnsttProfile(kcpWindow = 20000)))
     }
 
     @Test
@@ -116,8 +116,8 @@ class DnsttTest {
 
     @Test
     fun dnsttOutboundClampsEntryKcpWindow() {
-        val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile(kcpWindow = 9999))
-        assertEquals(2048, outbound.settings?.dnsttKcpWindow)
+        val outbound = CoreOutboundBuilder.createDnsttOutbound(dnsttProfile(kcpWindow = 20000))
+        assertEquals(8192, outbound.settings?.dnsttKcpWindow)
     }
 
     @Test

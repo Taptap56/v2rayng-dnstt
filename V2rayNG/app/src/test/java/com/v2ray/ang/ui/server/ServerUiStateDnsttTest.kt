@@ -51,7 +51,7 @@ class ServerUiStateDnsttTest {
         // The record type defaults to TXT (the core default) even
         // when the profile never stored one.
         assertEquals("txt", state.dnsttRecordType)
-        // The window defaults to empty (default 512) when the
+        // The window defaults to empty (default 4096) when the
         // profile never stored one.
         assertEquals("", state.dnsttKcpWindow)
 

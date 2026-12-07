@@ -124,9 +124,9 @@ class SshTest {
 
     @Test
     fun sshOutboundClampsEntryKcpWindow() {
-        val outbound = CoreOutboundBuilder.toOutboundSsh(sshProfile(kcpWindow = 9999))!!
+        val outbound = CoreOutboundBuilder.toOutboundSsh(sshProfile(kcpWindow = 20000))!!
 
-        assertEquals(2048, outbound.settings?.dnsttKcpWindow)
+        assertEquals(8192, outbound.settings?.dnsttKcpWindow)
     }
 
     @Test

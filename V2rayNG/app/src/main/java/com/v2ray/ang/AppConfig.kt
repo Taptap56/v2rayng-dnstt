@@ -140,12 +140,14 @@ object AppConfig {
     // now per-entry editable (ProfileItem.dnsttKcpWindow, empty =
     // this default), so the user can tune it himself instead of
     // waiting for a rebuild per value.
-    const val DNSTT_DEFAULT_KCP_WINDOW = 512
+    // v7-fix13: 4096 (1FTunnel libdnstt value; the core queues were
+    // raised to 8192 so the window no longer overflows them).
+    const val DNSTT_DEFAULT_KCP_WINDOW = 4096
     // Per-entry window clamp (CoreOutboundBuilder.dnsttKcpWindowFor):
     // a stored value below the min or above the max is clamped;
     // null, zero, or negative falls back to the default above.
     const val DNSTT_KCP_WINDOW_MIN = 16
-    const val DNSTT_KCP_WINDOW_MAX = 2048
+    const val DNSTT_KCP_WINDOW_MAX = 8192
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
     // 1F/1FT2 (1FTunnel): 1F = SVCB (QTYPE 64), 1FT2 = HTTPS
