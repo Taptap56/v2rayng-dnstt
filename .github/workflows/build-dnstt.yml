@@ -92,6 +92,9 @@ jobs:
         bash gen_assets.sh download
         cp -v data/*.dat assets/
         gomobile init
+        # v7-fix15: DNSTT session uses xtaci kcp-go/smux (same as
+        # SuryaTunnel) instead of the MetaCubeX forks.
+        go get github.com/xtaci/kcp-go/v5@v5.6.21 github.com/xtaci/smux@v1.5.34
         go mod tidy
         gomobile bind -v -androidapi 24 -trimpath -ldflags='-s -w -buildid= -checklinkname=0' ./
         cp -v libv2ray.aar ${{ github.workspace }}/V2rayNG/app/libs/libv2ray.aar
