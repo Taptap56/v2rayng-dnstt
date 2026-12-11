@@ -111,6 +111,10 @@ class RealPingWorkerService(
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
+            // MasterDnsVPN is a DNS tunnel: domain:53 is not a TCP
+            // endpoint, so the TCP pre-check would fail every entry
+            // before the tunnel delay test below ever runs.
+            && config.configType != EConfigType.MASTERDNS
             && config.alpn?.startsWith("h3") != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null
@@ -139,6 +143,10 @@ class RealPingWorkerService(
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
+            // MasterDnsVPN is a DNS tunnel: domain:53 is not a TCP
+            // endpoint, so the TCP pre-check would fail every entry
+            // before the tunnel delay test below ever runs.
+            && config.configType != EConfigType.MASTERDNS
             && config.alpn?.split(',')?.all { it.trim().startsWith("h3") } != true
             && config.server.isNotNullEmpty()
             && config.serverPort?.toIntOrNull() != null

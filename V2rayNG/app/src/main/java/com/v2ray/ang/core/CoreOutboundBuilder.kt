@@ -34,6 +34,7 @@ object CoreOutboundBuilder {
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.SSH -> toOutboundSsh(profileItem, operatorDnsForSshDnstt(profileItem))
+            EConfigType.MASTERDNS -> toOutboundMasterDns(profileItem)
             else -> null
         }
 
@@ -56,6 +57,7 @@ object CoreOutboundBuilder {
                 || protocol.equals(EConfigType.HYSTERIA2.name, true)
                 || protocol.equals(EConfigType.HYSTERIA.name, true)
                 || protocol.equals(EConfigType.SSH.name, true)
+                || protocol.equals(AppConfig.MASTERDNS, true)
             ) {
                 muxEnabled = false
             } else if (outbound.streamSettings?.network == NetworkType.XHTTP.type) {
@@ -91,6 +93,7 @@ object CoreOutboundBuilder {
             EConfigType.SOCKS,
             EConfigType.HTTP,
             EConfigType.SSH,
+            EConfigType.MASTERDNS,
             EConfigType.TROJAN -> OutboundBean(
                 protocol = configType.name.lowercase(),
                 settings = OutboundBean.OutSettingsBean(),
@@ -377,6 +380,47 @@ object CoreOutboundBuilder {
             settings.sniVersion = profileItem.sshSniVersion.nullIfBlank()
             settings.insecure = profileItem.sshInsecure
         }
+
+        return outboundBean
+    }
+
+    /**
+     * Resolver list for the MasterDnsVPN outbound: the entry's
+     * comma-separated text split, trimmed, blanks dropped,
+     * duplicates removed (first wins); empty means the default
+     * resolver. Pure so the mapping stays unit-testable.
+     */
+    internal fun masterDnsResolversFor(profileItem: ProfileItem): List<String> {
+        val parsed = profileItem.mdnsResolvers.orEmpty()
+            .split(Regex("[,;\\s]+"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        return parsed.ifEmpty { listOf(AppConfig.MASTERDNS_DEFAULT_RESOLVER) }
+    }
+
+    /**
+     * Builds the native MasterDnsVPN outbound (protocol
+     * "masterdns" in the forked core). The settings contract is
+     * exactly {"domain","key","method","resolvers"}: method is
+     * the DATA_ENCRYPTION_METHOD id as a JSON number (default
+     * 2=ChaCha20), resolvers a list of resolver addresses. No
+     * transport/TLS stream settings — the tunnel is DNS queries
+     * to the resolvers. Internal (not private) so the settings
+     * mapping is unit-testable: convert() reads MMKV and cannot
+     * run on plain JVM tests.
+     */
+    internal fun toOutboundMasterDns(profileItem: ProfileItem): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.MASTERDNS)
+
+        outboundBean?.settings?.let { settings ->
+            settings.domain = profileItem.mdnsDomain.nullIfBlank()
+                ?: profileItem.server.nullIfBlank()
+            settings.key = profileItem.mdnsKey?.trim().orEmpty()
+            settings.method = AppConfig.masterDnsMethodOrDefault(profileItem.mdnsMethod)
+            settings.resolvers = masterDnsResolversFor(profileItem)
+        }
+        outboundBean?.streamSettings = null
 
         return outboundBean
     }

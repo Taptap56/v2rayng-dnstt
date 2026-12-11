@@ -160,7 +160,29 @@ data class ProfileItem(
     var sshSni: String? = null,
     var sshSniVersion: String? = null,
     var sshInsecure: Boolean? = null,
+
+    // MasterDnsVPN: only used by EConfigType.MASTERDNS. mdnsDomain
+    // is the tunnel domain (also mirrored into server, with
+    // serverPort "53", so the server list/description stay
+    // meaningful), mdnsKey the encryption key (never logged),
+    // mdnsMethod the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20
+    // default, 3/4/5=AES-128/192/256-GCM), mdnsResolvers the DNS
+    // resolvers as comma-separated text (empty = 1.1.1.1). New
+    // fields only: absent in older configs, which Gson reads as
+    // null.
+    var mdnsDomain: String? = null,
+    var mdnsKey: String? = null,
+    var mdnsMethod: Int? = null,
+    var mdnsResolvers: String? = null,
 ) {
+
+    /** True when this is a MasterDnsVPN entry with the domain and
+     * key it needs and an offered encryption method. */
+    fun isMasterDnsValid(): Boolean =
+        configType == EConfigType.MASTERDNS &&
+            !mdnsDomain.isNullOrBlank() &&
+            !mdnsKey.isNullOrBlank() &&
+            (mdnsMethod == null || mdnsMethod in 1..5)
 
     /** True when DNSTT is enabled and has the NS domain and server public key it needs. */
     fun isDnsttEnabled(): Boolean =

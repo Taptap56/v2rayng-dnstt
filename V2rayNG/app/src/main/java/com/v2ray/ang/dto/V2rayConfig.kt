@@ -90,8 +90,15 @@ data class V2rayConfig(
             var flow: String? = null,
             /*Trojan/Shadowsocks*/
             var password: String? = null,
-            /*Shadowsocks*/
-            var method: String? = null,
+            /*Shadowsocks: cipher name (String). MasterDnsVPN:
+             * DATA_ENCRYPTION_METHOD id (Int) — the core contract
+             * wants a JSON number, so the field is Any and Gson
+             * writes each protocol's own type. */
+            var method: Any? = null,
+            /*MasterDnsVPN*/
+            var domain: String? = null,
+            var key: String? = null,
+            var resolvers: List<String>? = null,
             /*SSH*/
             var username: String? = null,
             var privateKey: String? = null,

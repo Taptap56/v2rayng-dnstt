@@ -1,0 +1,154 @@
+package com.v2ray.ang.core
+
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.util.JsonUtil
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * Native MasterDnsVPN outbound (protocol "masterdns" in the
+ * forked core). Only pure builders are tested here: convert()
+ * reads MMKV and cannot run on plain JVM tests, so the builder
+ * is internal for tests.
+ */
+class MasterDnsTest {
+
+    private fun masterDnsProfile(
+        domain: String? = "mdns.example.com",
+        key: String? = "0123456789abcdef0123456789abcdef",
+        method: Int? = 2,
+        resolvers: String? = "1.1.1.1,1.0.0.1",
+    ) = ProfileItem(
+        configType = EConfigType.MASTERDNS,
+        server = domain,
+        serverPort = "53",
+        mdnsDomain = domain,
+        mdnsKey = key,
+        mdnsMethod = method,
+        mdnsResolvers = resolvers,
+    )
+
+    @Test
+    fun masterDnsValidWhenDomainAndKeyPresent() {
+        assertTrue(masterDnsProfile().isMasterDnsValid())
+        assertTrue(masterDnsProfile(method = null).isMasterDnsValid())
+        assertTrue(masterDnsProfile(method = 1).isMasterDnsValid())
+        assertTrue(masterDnsProfile(method = 5).isMasterDnsValid())
+    }
+
+    @Test
+    fun masterDnsInvalidWhenDomainOrKeyMissingOrMethodOutOfRange() {
+        assertFalse(masterDnsProfile(domain = null).isMasterDnsValid())
+        assertFalse(masterDnsProfile(domain = "  ").isMasterDnsValid())
+        assertFalse(masterDnsProfile(key = null).isMasterDnsValid())
+        assertFalse(masterDnsProfile(key = "").isMasterDnsValid())
+        assertFalse(masterDnsProfile(method = 0).isMasterDnsValid())
+        assertFalse(masterDnsProfile(method = 6).isMasterDnsValid())
+        assertFalse(masterDnsProfile().copy(configType = EConfigType.VMESS).isMasterDnsValid())
+    }
+
+    @Test
+    fun masterDnsFieldsNullByDefault() {
+        val profile = ProfileItem(configType = EConfigType.MASTERDNS)
+        assertNull(profile.mdnsDomain)
+        assertNull(profile.mdnsKey)
+        assertNull(profile.mdnsMethod)
+        assertNull(profile.mdnsResolvers)
+        assertFalse(profile.isMasterDnsValid())
+    }
+
+    @Test
+    fun masterDnsOutboundMatchesCoreContract() {
+        val outbound = CoreOutboundBuilder.toOutboundMasterDns(masterDnsProfile())!!
+
+        assertEquals(AppConfig.MASTERDNS, outbound.protocol)
+        assertEquals("mdns.example.com", outbound.settings?.domain)
+        assertEquals("0123456789abcdef0123456789abcdef", outbound.settings?.key)
+        assertEquals(2, outbound.settings?.method)
+        assertEquals(listOf("1.1.1.1", "1.0.0.1"), outbound.settings?.resolvers)
+        assertNull(outbound.streamSettings)
+
+        // The core contract wants method as a JSON number and
+        // resolvers as a JSON array.
+        val json = JsonUtil.toJson(outbound).orEmpty()
+        assertTrue(json.contains("\"protocol\":\"masterdns\""), json)
+        assertTrue(json.contains("\"domain\":\"mdns.example.com\""), json)
+        assertTrue(json.contains("\"method\":2"), json)
+        assertTrue(json.contains("\"resolvers\":[\"1.1.1.1\",\"1.0.0.1\"]"), json)
+    }
+
+    @Test
+    fun masterDnsMethodValuesAreDataEncryptionMethodIds() {
+        // internal/security EncryptionMethodName in MasterDnsVPN.
+        assertEquals(1, AppConfig.MASTERDNS_METHOD_XOR)
+        assertEquals(2, AppConfig.MASTERDNS_METHOD_CHACHA20)
+        assertEquals(3, AppConfig.MASTERDNS_METHOD_AES128_GCM)
+        assertEquals(4, AppConfig.MASTERDNS_METHOD_AES192_GCM)
+        assertEquals(5, AppConfig.MASTERDNS_METHOD_AES256_GCM)
+        assertEquals(2, AppConfig.MASTERDNS_DEFAULT_METHOD)
+        for (method in 1..5) {
+            val outbound = CoreOutboundBuilder.toOutboundMasterDns(
+                masterDnsProfile(method = method)
+            )!!
+            assertEquals(method, outbound.settings?.method)
+        }
+    }
+
+    @Test
+    fun masterDnsMethodDefaultsToChaCha20WhenUnsetOrOutOfRange() {
+        for (method in listOf(null, 0, 6, -1)) {
+            val outbound = CoreOutboundBuilder.toOutboundMasterDns(
+                masterDnsProfile(method = method)
+            )!!
+            assertEquals(2, outbound.settings?.method)
+        }
+    }
+
+    @Test
+    fun masterDnsResolversSplitTrimAndDefault() {
+        assertEquals(
+            listOf("1.1.1.1", "1.0.0.1"),
+            CoreOutboundBuilder.masterDnsResolversFor(
+                masterDnsProfile(resolvers = " 1.1.1.1 , 1.0.0.1 ,")
+            )
+        )
+        assertEquals(
+            listOf("8.8.8.8"),
+            CoreOutboundBuilder.masterDnsResolversFor(
+                masterDnsProfile(resolvers = "8.8.8.8,8.8.8.8")
+            )
+        )
+        for (resolvers in listOf(null, "", "  ", ",")) {
+            assertEquals(
+                listOf("1.1.1.1"),
+                CoreOutboundBuilder.masterDnsResolversFor(
+                    masterDnsProfile(resolvers = resolvers)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun masterDnsDomainFallsBackToMirroredServer() {
+        val profile = masterDnsProfile(domain = null).apply {
+            server = "mdns.example.com"
+        }
+        val outbound = CoreOutboundBuilder.toOutboundMasterDns(profile)!!
+        assertEquals("mdns.example.com", outbound.settings?.domain)
+    }
+
+    @Test
+    fun shadowsocksMethodStaysAJsonString() {
+        // OutSettingsBean.method is Any so MasterDnsVPN can send a
+        // number; Shadowsocks must keep sending its cipher name.
+        val outbound = CoreOutboundBuilder.createInitOutbound(EConfigType.SHADOWSOCKS)!!
+        outbound.settings?.method = "aes-128-gcm"
+        val json = JsonUtil.toJson(outbound).orEmpty()
+        assertTrue(json.contains("\"method\":\"aes-128-gcm\""), json)
+    }
+}

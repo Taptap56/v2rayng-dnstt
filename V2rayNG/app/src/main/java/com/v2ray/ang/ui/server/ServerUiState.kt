@@ -6,6 +6,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.DNSTT_DEFAULT_RECORD_TYPE
+import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_METHOD
+import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RESOLVER
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_INTERVAL
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_PORT
 import com.v2ray.ang.AppConfig.REALITY
@@ -13,6 +15,7 @@ import com.v2ray.ang.AppConfig.SSH_DEFAULT_SNI_VERSION
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_REMOTE_DNS
+import com.v2ray.ang.AppConfig.masterDnsMethodOrDefault
 import com.v2ray.ang.AppConfig.normalizeDnsttRecordType
 import com.v2ray.ang.AppConfig.sanitizeDnsttTuning
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -92,6 +95,10 @@ class ServerUiState(
     sshSni: String = "",
     sshSniVersion: String = SSH_DEFAULT_SNI_VERSION,
     sshInsecure: Boolean = false,
+    mdnsDomain: String = "",
+    mdnsKey: String = "",
+    mdnsMethod: Int = MASTERDNS_DEFAULT_METHOD,
+    mdnsResolvers: String = MASTERDNS_DEFAULT_RESOLVER,
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -164,6 +171,10 @@ class ServerUiState(
     var sshSni by mutableStateOf(sshSni)
     var sshSniVersion by mutableStateOf(sshSniVersion)
     var sshInsecure by mutableStateOf(sshInsecure)
+    var mdnsDomain by mutableStateOf(mdnsDomain)
+    var mdnsKey by mutableStateOf(mdnsKey)
+    var mdnsMethod by mutableStateOf(mdnsMethod)
+    var mdnsResolvers by mutableStateOf(mdnsResolvers)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -177,15 +188,20 @@ class ServerUiState(
         val isShadowsocks = configType == EConfigType.SHADOWSOCKS
         val isSocksOrHttp = configType == EConfigType.SOCKS || configType == EConfigType.HTTP
         val isSsh = configType == EConfigType.SSH
+        val isMasterDns = configType == EConfigType.MASTERDNS
         val isWireguard = configType == EConfigType.WIREGUARD
         val isHysteria2 = configType == EConfigType.HYSTERIA2
 
         return initialConfig.copy(
             configType = configType,
             remarks = remarks,
-            server = address,
-            serverPort = port,
-            password = password,
+            // MasterDnsVPN has no address/port fields of its own:
+            // the tunnel domain is mirrored into server with port
+            // 53 so the server list, description and duplicate
+            // detection stay meaningful.
+            server = if (isMasterDns) mdnsDomain.trim() else address,
+            serverPort = if (isMasterDns) "53" else port,
+            password = if (isMasterDns) null else password,
             method = when {
                 isVmess || isShadowsocks -> method
                 isVless -> encryption
@@ -274,7 +290,11 @@ class ServerUiState(
             sshPayload = if (isSsh) sshPayload.nullIfBlank() else null,
             sshSni = if (isSsh) sshSni.nullIfBlank() else null,
             sshSniVersion = if (isSsh) sshSniVersion.ifBlank { SSH_DEFAULT_SNI_VERSION } else null,
-            sshInsecure = if (isSsh) sshInsecure else null
+            sshInsecure = if (isSsh) sshInsecure else null,
+            mdnsDomain = if (isMasterDns) mdnsDomain.trim().nullIfBlank() else null,
+            mdnsKey = if (isMasterDns) mdnsKey.trim().nullIfBlank() else null,
+            mdnsMethod = if (isMasterDns) masterDnsMethodOrDefault(mdnsMethod) else null,
+            mdnsResolvers = if (isMasterDns) mdnsResolvers.trim().nullIfBlank() else null
         )
     }
 
@@ -285,8 +305,17 @@ class ServerUiState(
             ServerUiState(
                 configType = initialConfig.configType,
                 remarks = initialConfig.remarks,
-                address = initialConfig.server ?: "",
-                port = initialConfig.serverPort ?: DEFAULT_PORT.toString(),
+                address = initialConfig.server
+                    ?: if (initialConfig.configType == EConfigType.MASTERDNS) {
+                        initialConfig.mdnsDomain ?: ""
+                    } else {
+                        ""
+                    },
+                port = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    "53"
+                } else {
+                    initialConfig.serverPort ?: DEFAULT_PORT.toString()
+                },
                 password = initialConfig.password ?: "",
                 method = initialConfig.method ?: "",
                 flow = initialConfig.flow ?: "",
@@ -363,7 +392,27 @@ class ServerUiState(
                 sshSni = initialConfig.sshSni ?: "",
                 sshSniVersion = initialConfig.sshSniVersion?.takeIf { it.isNotBlank() }
                     ?: SSH_DEFAULT_SNI_VERSION,
-                sshInsecure = initialConfig.sshInsecure == true
+                sshInsecure = initialConfig.sshInsecure == true,
+                // MasterDnsVPN fields only load for that type, so
+                // opening another protocol never materializes them;
+                // the domain falls back to the mirrored server.
+                mdnsDomain = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    initialConfig.mdnsDomain ?: initialConfig.server ?: ""
+                } else {
+                    ""
+                },
+                mdnsKey = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    initialConfig.mdnsKey ?: ""
+                } else {
+                    ""
+                },
+                mdnsMethod = masterDnsMethodOrDefault(initialConfig.mdnsMethod),
+                mdnsResolvers = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    initialConfig.mdnsResolvers?.takeIf { it.isNotBlank() }
+                        ?: MASTERDNS_DEFAULT_RESOLVER
+                } else {
+                    MASTERDNS_DEFAULT_RESOLVER
+                }
             )
 
         fun from(

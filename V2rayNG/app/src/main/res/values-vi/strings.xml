@@ -42,6 +42,7 @@
     <string name="menu_item_import_config_manually_ss">Thêm [Shadowsocks]</string>
     <string name="menu_item_import_config_manually_socks">Thêm [SOCKS]</string>
     <string name="menu_item_import_config_manually_ssh">Thêm [SSH]</string>
+    <string name="menu_item_import_config_manually_masterdns">Add [MasterDnsVPN]</string>
     <string name="menu_item_import_config_manually_http">Thêm [HTTP]</string>
     <string name="menu_item_import_config_manually_trojan">Thêm [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">Thêm [WireGuard]</string>
@@ -117,6 +118,12 @@
     <string name="server_lab_ssh_sni_version">SNI version</string>
     <string name="server_lab_ssh_insecure">Allow insecure connection</string>
     <string name="server_desc_ssh_insecure">Skip TLS certificate verification. Enable only if you trust the server.</string>
+    <string name="server_lab_masterdns">MasterDnsVPN</string>
+    <string name="server_lab_masterdns_domain">MasterDnsVPN domain</string>
+    <string name="server_lab_masterdns_key">MasterDnsVPN key</string>
+    <string name="server_lab_masterdns_method">Encryption method</string>
+    <string name="server_lab_masterdns_resolvers">DNS resolvers</string>
+    <string name="server_hint_masterdns_resolvers">1.1.1.1, 1.0.0.1</string>
     <string name="server_lab_address3">Địa chỉ</string>
     <string name="server_lab_port3">Cổng</string>
     <string name="server_lab_id3">Mật khẩu</string>

@@ -96,6 +96,31 @@ object AppConfig {
     /** Protocol identifiers. */
     const val PROTOCOL_FREEDOM = "freedom"
 
+    /** MasterDnsVPN (native "masterdns" outbound in the forked
+     * core): a DNS tunnel to the entry's own domain, keyed by the
+     * entry's encryption key. The settings contract with the core
+     * is {"domain","key","method","resolvers"}; method values are
+     * MasterDnsVPN's DATA_ENCRYPTION_METHOD ids (internal/security
+     * EncryptionMethodName): 1=XOR, 2=ChaCha20, 3=AES-128-GCM,
+     * 4=AES-192-GCM, 5=AES-256-GCM. Method 0 (NONE) is not
+     * offered by the editor, so anything outside 1..5 falls back
+     * to the ChaCha20 default. */
+    const val MASTERDNS = "masterdns"
+    const val MASTERDNS_DEFAULT_RESOLVER = "1.1.1.1"
+    const val MASTERDNS_METHOD_XOR = 1
+    const val MASTERDNS_METHOD_CHACHA20 = 2
+    const val MASTERDNS_METHOD_AES128_GCM = 3
+    const val MASTERDNS_METHOD_AES192_GCM = 4
+    const val MASTERDNS_METHOD_AES256_GCM = 5
+    const val MASTERDNS_DEFAULT_METHOD = MASTERDNS_METHOD_CHACHA20
+
+    /** A stored/imported method outside the offered 1..5 range
+     * (including null and MasterDnsVPN's 0=NONE) becomes the
+     * ChaCha20 default instead of reaching the core. */
+    fun masterDnsMethodOrDefault(v: Int?): Int =
+        v?.takeIf { it in MASTERDNS_METHOD_XOR..MASTERDNS_METHOD_AES256_GCM }
+            ?: MASTERDNS_DEFAULT_METHOD
+
     /** Broadcast actions. */
     const val BROADCAST_ACTION_SERVICE = "$ANG_PACKAGE.action.service"
     const val BROADCAST_ACTION_ACTIVITY = "$ANG_PACKAGE.action.activity"
@@ -374,6 +399,7 @@ object AppConfig {
     const val SOCKS4 = "socks4://"
     const val SOCKS5 = "socks5://"
     const val SSH = "ssh://"
+    const val MASTERDNS_SCHEME = "$MASTERDNS://"
     const val HTTP = "http://"
     const val VLESS = "vless://"
     const val TROJAN = "trojan://"
