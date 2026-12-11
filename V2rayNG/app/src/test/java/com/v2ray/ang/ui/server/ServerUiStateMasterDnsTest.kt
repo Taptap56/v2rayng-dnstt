@@ -49,7 +49,8 @@ class ServerUiStateMasterDnsTest {
         assertEquals("", state.mdnsKey)
         // ChaCha20 and the default resolver are pre-filled.
         assertEquals(2, state.mdnsMethod)
-        assertEquals("1.1.1.1", state.mdnsResolvers)
+        assertEquals("1.1.1.1,1.0.0.1,8.8.8.8", state.mdnsResolvers)
+        assertEquals("", state.mdnsRelay)
         assertEquals("53", state.port)
     }
 

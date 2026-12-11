@@ -82,6 +82,12 @@ class ServerMasterDnsActivity : BaseServerActivity() {
                 { uiState.mdnsMethod = masterDnsMethodValue(it) }
             )
             FormTextField(
+                label = stringResource(R.string.server_lab_masterdns_relay),
+                value = uiState.mdnsRelay,
+                onValueChange = { uiState.mdnsRelay = it },
+                placeholder = stringResource(R.string.server_hint_masterdns_relay)
+            )
+            FormTextField(
                 label = stringResource(R.string.server_lab_masterdns_resolvers),
                 value = uiState.mdnsResolvers,
                 onValueChange = { uiState.mdnsResolvers = it },

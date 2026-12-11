@@ -14,7 +14,7 @@ object MasterDnsFmt : FmtBase() {
 
     /**
      * Parses a MasterDnsVPN URL into a ProfileItem:
-     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1#remarks
+     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7#remarks
      * method is the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20,
      * 3/4/5=AES-128/192/256-GCM; missing or out of range becomes
      * the ChaCha20 default). "resolvers" is accepted as an alias
@@ -56,6 +56,7 @@ object MasterDnsFmt : FmtBase() {
                 ?.distinct()
                 .orEmpty()
             config.mdnsResolvers = resolvers.joinToString(",").nullIfBlank()
+            config.mdnsRelay = queryParam["relay"]?.trim()?.nullIfBlank()
         }
 
         return config
@@ -79,7 +80,7 @@ object MasterDnsFmt : FmtBase() {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .ifEmpty { listOf(AppConfig.MASTERDNS_DEFAULT_RESOLVER) }
+            .ifEmpty { AppConfig.MASTERDNS_DEFAULT_RESOLVERS.split(",") }
 
         val query = buildList {
             config.mdnsKey?.trim()?.nullIfBlank()?.let {
@@ -87,6 +88,9 @@ object MasterDnsFmt : FmtBase() {
             }
             add("method=$method")
             add("resolver=" + resolvers.joinToString(",") { Utils.encodeURIComponent(it) })
+            config.mdnsRelay?.trim()?.nullIfBlank()?.let {
+                add("relay=" + Utils.encodeURIComponent(it))
+            }
         }.joinToString("&")
 
         return "${HttpUtil.toIdnDomain(domain)}?$query#${Utils.encodeURIComponent(config.remarks)}"

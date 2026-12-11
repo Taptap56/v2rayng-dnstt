@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.DNSTT_DEFAULT_RECORD_TYPE
 import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_METHOD
-import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RESOLVER
+import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RESOLVERS
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_INTERVAL
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_PORT
 import com.v2ray.ang.AppConfig.REALITY
@@ -98,7 +98,8 @@ class ServerUiState(
     mdnsDomain: String = "",
     mdnsKey: String = "",
     mdnsMethod: Int = MASTERDNS_DEFAULT_METHOD,
-    mdnsResolvers: String = MASTERDNS_DEFAULT_RESOLVER,
+    mdnsResolvers: String = MASTERDNS_DEFAULT_RESOLVERS,
+    mdnsRelay: String = "",
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -175,6 +176,7 @@ class ServerUiState(
     var mdnsKey by mutableStateOf(mdnsKey)
     var mdnsMethod by mutableStateOf(mdnsMethod)
     var mdnsResolvers by mutableStateOf(mdnsResolvers)
+    var mdnsRelay by mutableStateOf(mdnsRelay)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -294,7 +296,8 @@ class ServerUiState(
             mdnsDomain = if (isMasterDns) mdnsDomain.trim().nullIfBlank() else null,
             mdnsKey = if (isMasterDns) mdnsKey.trim().nullIfBlank() else null,
             mdnsMethod = if (isMasterDns) masterDnsMethodOrDefault(mdnsMethod) else null,
-            mdnsResolvers = if (isMasterDns) mdnsResolvers.trim().nullIfBlank() else null
+            mdnsResolvers = if (isMasterDns) mdnsResolvers.trim().nullIfBlank() else null,
+            mdnsRelay = if (isMasterDns) mdnsRelay.trim().nullIfBlank() else null
         )
     }
 
@@ -409,9 +412,14 @@ class ServerUiState(
                 mdnsMethod = masterDnsMethodOrDefault(initialConfig.mdnsMethod),
                 mdnsResolvers = if (initialConfig.configType == EConfigType.MASTERDNS) {
                     initialConfig.mdnsResolvers?.takeIf { it.isNotBlank() }
-                        ?: MASTERDNS_DEFAULT_RESOLVER
+                        ?: MASTERDNS_DEFAULT_RESOLVERS
                 } else {
-                    MASTERDNS_DEFAULT_RESOLVER
+                    MASTERDNS_DEFAULT_RESOLVERS
+                },
+                mdnsRelay = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    initialConfig.mdnsRelay ?: ""
+                } else {
+                    ""
                 }
             )
 

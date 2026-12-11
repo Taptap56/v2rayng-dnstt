@@ -167,13 +167,17 @@ data class ProfileItem(
     // meaningful), mdnsKey the encryption key (never logged),
     // mdnsMethod the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20
     // default, 3/4/5=AES-128/192/256-GCM), mdnsResolvers the DNS
-    // resolvers as comma-separated text (empty = 1.1.1.1). New
+    // resolvers as comma-separated text (empty = 1.1.1.1,1.0.0.1,8.8.8.8). New
     // fields only: absent in older configs, which Gson reads as
     // null.
     var mdnsDomain: String? = null,
     var mdnsKey: String? = null,
     var mdnsMethod: Int? = null,
     var mdnsResolvers: String? = null,
+    // mdnsRelay: optional UDP relay address on the server
+    // ("ip" or "ip:port", fix23). Empty = core derives it from
+    // the domain delegation (ns1.<parent> glue).
+    var mdnsRelay: String? = null,
 ) {
 
     /** True when this is a MasterDnsVPN entry with the domain and

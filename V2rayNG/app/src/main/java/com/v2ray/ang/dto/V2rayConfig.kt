@@ -99,6 +99,7 @@ data class V2rayConfig(
             var domain: String? = null,
             var key: String? = null,
             var resolvers: List<String>? = null,
+            var relay: String? = null,
             /*SSH*/
             var username: String? = null,
             var privateKey: String? = null,

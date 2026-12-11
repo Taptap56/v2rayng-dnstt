@@ -106,7 +106,10 @@ object AppConfig {
      * offered by the editor, so anything outside 1..5 falls back
      * to the ChaCha20 default. */
     const val MASTERDNS = "masterdns"
-    const val MASTERDNS_DEFAULT_RESOLVER = "1.1.1.1"
+    // fix23: three resolvers by default (the trio the official CLI
+    // is proven with). A single resolver made tunnel startup
+    // hostage to one anycast path on mobile networks.
+    const val MASTERDNS_DEFAULT_RESOLVERS = "1.1.1.1,1.0.0.1,8.8.8.8"
     const val MASTERDNS_METHOD_XOR = 1
     const val MASTERDNS_METHOD_CHACHA20 = 2
     const val MASTERDNS_METHOD_AES128_GCM = 3

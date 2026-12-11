@@ -123,7 +123,9 @@
     <string name="server_lab_masterdns_key">MasterDnsVPN key</string>
     <string name="server_lab_masterdns_method">Encryption method</string>
     <string name="server_lab_masterdns_resolvers">DNS resolvers</string>
-    <string name="server_hint_masterdns_resolvers">1.1.1.1, 1.0.0.1</string>
+    <string name="server_hint_masterdns_resolvers">1.1.1.1,1.0.0.1,8.8.8.8</string>
+    <string name="server_lab_masterdns_relay">UDP relay (optional)</string>
+    <string name="server_hint_masterdns_relay">empty = auto (server IP:7301)</string>
     <string name="server_lab_address3">address</string>
     <string name="server_lab_port3">port</string>
     <string name="server_lab_id3">password</string>

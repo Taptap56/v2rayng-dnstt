@@ -23,6 +23,7 @@ class MasterDnsTest {
         key: String? = "0123456789abcdef0123456789abcdef",
         method: Int? = 2,
         resolvers: String? = "1.1.1.1,1.0.0.1",
+        relay: String? = null,
     ) = ProfileItem(
         configType = EConfigType.MASTERDNS,
         server = domain,
@@ -31,6 +32,7 @@ class MasterDnsTest {
         mdnsKey = key,
         mdnsMethod = method,
         mdnsResolvers = resolvers,
+        mdnsRelay = relay,
     )
 
     @Test
@@ -125,7 +127,7 @@ class MasterDnsTest {
         )
         for (resolvers in listOf(null, "", "  ", ",")) {
             assertEquals(
-                listOf("1.1.1.1"),
+                listOf("1.1.1.1", "1.0.0.1", "8.8.8.8"),
                 CoreOutboundBuilder.masterDnsResolversFor(
                     masterDnsProfile(resolvers = resolvers)
                 )
@@ -140,6 +142,19 @@ class MasterDnsTest {
         }
         val outbound = CoreOutboundBuilder.toOutboundMasterDns(profile)!!
         assertEquals("mdns.example.com", outbound.settings?.domain)
+    }
+
+    @Test
+    fun masterDnsRelayPassedThroughWhenSet() {
+        val outbound = CoreOutboundBuilder.toOutboundMasterDns(
+            masterDnsProfile(relay = " 203.0.113.7 ")
+        )!!
+        assertEquals("203.0.113.7", outbound.settings?.relay)
+        val json = JsonUtil.toJson(outbound).orEmpty()
+        assertTrue(json.contains("\"relay\":\"203.0.113.7\""), json)
+        // Unset relay stays absent so the core derives it.
+        val noRelay = CoreOutboundBuilder.toOutboundMasterDns(masterDnsProfile())!!
+        assertNull(noRelay.settings?.relay)
     }
 
     @Test

@@ -396,7 +396,7 @@ object CoreOutboundBuilder {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-        return parsed.ifEmpty { listOf(AppConfig.MASTERDNS_DEFAULT_RESOLVER) }
+        return parsed.ifEmpty { AppConfig.MASTERDNS_DEFAULT_RESOLVERS.split(",") }
     }
 
     /**
@@ -419,6 +419,7 @@ object CoreOutboundBuilder {
             settings.key = profileItem.mdnsKey?.trim().orEmpty()
             settings.method = AppConfig.masterDnsMethodOrDefault(profileItem.mdnsMethod)
             settings.resolvers = masterDnsResolversFor(profileItem)
+            settings.relay = profileItem.mdnsRelay?.trim().nullIfBlank()
         }
         outboundBean?.streamSettings = null
 
