@@ -101,7 +101,7 @@
     <string name="server_lab_dnstt_kcp_window">KCP window</string>
     <string name="server_hint_dnstt_kcp_window">(kosong = 4096)</string>
     <string name="server_lab_dnstt_tuning">Tuning lanjutan</string>
-    <string name="server_hint_dnstt_tuning">(opsional) edns=1232;nodelay=1;maxpolls=4;sessions=4</string>
+    <string name="server_hint_dnstt_tuning">(opsional) edns=1232;nodelay=1;maxpolls=4;sessions=4;acknodelay=1</string>
     <string name="server_hint_pemicu_port">443</string>
     <string name="server_lab_dnstt_record_type">DNSTT type</string>
     <string name="server_lab_ssh_username">ব্যবহারকারীর নাম</string>

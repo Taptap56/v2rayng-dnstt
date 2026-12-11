@@ -97,7 +97,7 @@ data class ProfileItem(
     var dnsttKcpWindow: Int? = null,
     // dnsttTuning (fix19): optional "key=value;key=value" DNSTT core
     // tuning (edns, nodelay, interval, resend, maxpolls, queue,
-    // sessions); appended to the record type when building the
+    // sessions, acknodelay); appended to the record type when building the
     // outbound (CoreOutboundBuilder.dnsttRecordTypeFor). Never in
     // copy links.
     var dnsttTuning: String? = null,

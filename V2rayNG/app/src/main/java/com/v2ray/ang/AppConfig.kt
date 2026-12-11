@@ -179,7 +179,7 @@ object AppConfig {
      * Otomatis; anything unknown falls back to TXT so the type
      * never silently becomes a different working type. */
     /** v7-fix19: the per-entry "tuning" text (key=value pairs for the
-     * DNSTT core, e.g. "edns=1232;nodelay=1;maxpolls=4;sessions=4").
+     * DNSTT core, e.g. "edns=1232;nodelay=1;maxpolls=4;sessions=4;acknodelay=1").
      * Lowercased, commas/spaces turned into ';', everything but
      * [a-z0-9=;] dropped and tokens without '=' removed, so it can
      * never break the "<type>;tuning" string the core splits on.
