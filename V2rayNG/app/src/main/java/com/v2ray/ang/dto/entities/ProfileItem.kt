@@ -83,8 +83,8 @@ data class ProfileItem(
     // (host:port, default 1.1.1.1:53), dnsttRecordType the DNS record
     // type ("txt" default, "null" for servers that only answer NULL).
     // dnsttKcpWindow is the per-entry KCP window (fix11, editable
-    // in the SlowDNS section; null/empty = default 512, clamped
-    // 16..2048 when building the outbound — see
+    // in the SlowDNS section; null/empty = default 4096, clamped
+    // 16..8192 when building the outbound — see
     // CoreOutboundBuilder.dnsttKcpWindowFor). It never travels in
     // copy links (like the removed Pemicu Resolver).
     // New fields only: absent in older configs, which Gson reads as
@@ -95,6 +95,12 @@ data class ProfileItem(
     var dnsttResolver: String? = null,
     var dnsttRecordType: String? = null,
     var dnsttKcpWindow: Int? = null,
+    // dnsttTuning (fix19): optional "key=value;key=value" DNSTT core
+    // tuning (edns, nodelay, interval, resend, maxpolls, queue,
+    // sessions); appended to the record type when building the
+    // outbound (CoreOutboundBuilder.dnsttRecordTypeFor). Never in
+    // copy links.
+    var dnsttTuning: String? = null,
 
     // Onering (dharak36/xray-onering, port TB v1.0.44 / TC v1.0.60):
     // when enabled, the TLS ServerName sent to the core is

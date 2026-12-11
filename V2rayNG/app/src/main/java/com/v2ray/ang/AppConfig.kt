@@ -178,6 +178,23 @@ object AppConfig {
      * dnstt_record_type) is 1F, "https" is 1FT2, "auto" is
      * Otomatis; anything unknown falls back to TXT so the type
      * never silently becomes a different working type. */
+    /** v7-fix19: the per-entry "tuning" text (key=value pairs for the
+     * DNSTT core, e.g. "edns=1232;nodelay=1;maxpolls=4;sessions=4").
+     * Lowercased, commas/spaces turned into ';', everything but
+     * [a-z0-9=;] dropped and tokens without '=' removed, so it can
+     * never break the "<type>;tuning" string the core splits on.
+     * Empty when nothing usable is left. */
+    fun sanitizeDnsttTuning(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return raw.lowercase()
+            .replace(',', ';')
+            .replace(Regex("\\s+"), ";")
+            .filter { it in 'a'..'z' || it in '0'..'9' || it == '=' || it == ';' }
+            .split(';')
+            .filter { it.isNotEmpty() && it.contains('=') }
+            .joinToString(";")
+    }
+
     fun normalizeDnsttRecordType(v: String?): String = when (v?.trim()?.lowercase()) {
         DNSTT_RECORD_TYPE_1F, "svcb" -> DNSTT_RECORD_TYPE_1F
         DNSTT_RECORD_TYPE_1FT2, "https" -> DNSTT_RECORD_TYPE_1FT2

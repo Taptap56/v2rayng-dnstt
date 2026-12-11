@@ -156,14 +156,28 @@ object CoreOutboundBuilder {
      * Effective DNSTT KCP window for the config (v7-fix11:
      * per-entry, editable in the SlowDNS section). The entry's
      * own window wins as typed; when it is null, zero, or
-     * negative the default (512) applies; a positive value
-     * outside 16..2048 is clamped to that range. Pure so the
+     * negative the default (4096) applies; a positive value
+     * outside 16..8192 is clamped to that range. Pure so the
      * mapping stays unit-testable on plain JVM tests.
      */
     internal fun dnsttKcpWindowFor(profileItem: ProfileItem): Int {
         val stored = profileItem.dnsttKcpWindow ?: return AppConfig.DNSTT_DEFAULT_KCP_WINDOW
         if (stored <= 0) return AppConfig.DNSTT_DEFAULT_KCP_WINDOW
         return stored.coerceIn(AppConfig.DNSTT_KCP_WINDOW_MIN, AppConfig.DNSTT_KCP_WINDOW_MAX)
+    }
+
+    /**
+     * Record type string handed to the core (v7-fix19): the entry's
+     * record type, followed by ";key=value;..." when the entry has
+     * DNSTT tuning. A tuning without a record type goes with "auto"
+     * (the core's default probing). Null when both are empty, which
+     * keeps entries without tuning byte-identical to fix18.
+     */
+    internal fun dnsttRecordTypeFor(profileItem: ProfileItem): String? {
+        val base = profileItem.dnsttRecordType.nullIfBlank()
+        val tuning = AppConfig.sanitizeDnsttTuning(profileItem.dnsttTuning)
+        if (tuning.isEmpty()) return base
+        return "${base ?: "auto"};$tuning"
     }
 
     internal fun createDnsttOutbound(
@@ -178,7 +192,7 @@ object CoreOutboundBuilder {
                 dnsttPubkey = profileItem.dnsttPubkey.nullIfBlank(),
                 dnsttResolver = dnsttResolverFor(profileItem, operatorDns),
                 dnsttKcpWindow = dnsttKcpWindowFor(profileItem),
-                dnsttRecordType = profileItem.dnsttRecordType.nullIfBlank()
+                dnsttRecordType = dnsttRecordTypeFor(profileItem)
             ),
             streamSettings = OutboundBean.StreamSettingsBean()
         )
@@ -344,7 +358,7 @@ object CoreOutboundBuilder {
                 settings.dnsttNs = profileItem.dnsttNS.nullIfBlank()
                 settings.dnsttPubkey = profileItem.dnsttPubkey.nullIfBlank()
                 settings.dnsttResolver = dnsttResolverFor(profileItem, operatorDns)
-                settings.dnsttRecordType = profileItem.dnsttRecordType.nullIfBlank()
+                settings.dnsttRecordType = dnsttRecordTypeFor(profileItem)
                 settings.dnsttKcpWindow = dnsttKcpWindowFor(profileItem)
             }
             // HTTP Custom style transport layers (combinable; no

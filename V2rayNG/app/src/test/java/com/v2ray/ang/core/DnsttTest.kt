@@ -29,6 +29,23 @@ class DnsttTest {
     )
 
     @Test
+    fun dnsttTuningIsSanitizedAndAppendedToRecordType() {
+        assertEquals("", AppConfig.sanitizeDnsttTuning(null))
+        assertEquals("", AppConfig.sanitizeDnsttTuning("  ;; "))
+        assertEquals(
+            "edns=1400;nodelay=0",
+            AppConfig.sanitizeDnsttTuning(" EDNS=1400, nodelay=0;\"x\" ")
+        )
+        val plain = dnsttProfile(recordType = "1ft2")
+        assertEquals("1ft2", CoreOutboundBuilder.dnsttRecordTypeFor(plain))
+        val tuned = dnsttProfile(recordType = "1ft2").apply { dnsttTuning = "edns=1400;nodelay=0" }
+        assertEquals("1ft2;edns=1400;nodelay=0", CoreOutboundBuilder.dnsttRecordTypeFor(tuned))
+        val tunedAuto = dnsttProfile(recordType = null).apply { dnsttTuning = "maxpolls=2" }
+        assertEquals("auto;maxpolls=2", CoreOutboundBuilder.dnsttRecordTypeFor(tunedAuto))
+        assertNull(CoreOutboundBuilder.dnsttRecordTypeFor(dnsttProfile(recordType = null)))
+    }
+
+    @Test
     fun dnsttEnabledWhenFlagAndNsAndPubkeyPresent() {
         assertTrue(dnsttProfile().isDnsttEnabled())
     }

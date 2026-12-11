@@ -419,7 +419,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         )
         // v7-fix11: per-entry KCP window, editable so the user can
         // tune it himself (512 was faster than 64 on his phone:
-        // 3.80 vs 2.64 Mbps). Empty = default 512; the 16..2048
+        // 3.80 vs 2.64 Mbps). Empty = default 4096; the 16..8192
         // clamp is applied when building the outbound.
         FormTextField(
             stringResource(R.string.server_lab_dnstt_kcp_window),
@@ -427,6 +427,13 @@ abstract class BaseServerActivity : BaseComponentActivity() {
             { state.dnsttKcpWindow = it },
             keyboardType = KeyboardType.Number,
             placeholder = stringResource(R.string.server_hint_dnstt_kcp_window),
+        )
+        // v7-fix19: optional key=value tuning for the DNSTT core.
+        FormTextField(
+            stringResource(R.string.server_lab_dnstt_tuning),
+            state.dnsttTuning,
+            { state.dnsttTuning = it },
+            placeholder = stringResource(R.string.server_hint_dnstt_tuning),
         )
     }
 
