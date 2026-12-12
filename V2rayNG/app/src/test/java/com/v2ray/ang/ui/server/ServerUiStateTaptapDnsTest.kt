@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-class ServerUiStateMasterDnsTest {
+class ServerUiStateTaptapDnsTest {
 
-    private fun masterDnsProfile() = ProfileItem(
-        configType = EConfigType.MASTERDNS,
-        remarks = "My MasterDns",
+    private fun taptapDnsProfile() = ProfileItem(
+        configType = EConfigType.TAPTAPDNS,
+        remarks = "My TaptapDns",
         server = "mdns.example.com",
         serverPort = "53",
         mdnsDomain = "mdns.example.com",
@@ -20,25 +20,25 @@ class ServerUiStateMasterDnsTest {
         mdnsMethod = 3,
         mdnsResolvers = "1.1.1.1,1.0.0.1",
         mdnsRecordType = 16,
-        mdnsTuning = "batch=2;dup=2",
+        mdnsTuning = "workers=6;window=4096",
         mdnsBlockQuic = false,
     )
 
     @Test
-    fun masterDnsFieldsRoundTripThroughUiState() {
-        val state = ServerUiState.fromProfileItem(masterDnsProfile())
+    fun taptapDnsFieldsRoundTripThroughUiState() {
+        val state = ServerUiState.fromProfileItem(taptapDnsProfile())
 
         assertEquals("mdns.example.com", state.mdnsDomain)
         assertEquals("0123456789abcdef0123456789abcdef", state.mdnsKey)
         assertEquals(3, state.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", state.mdnsResolvers)
         assertEquals(16, state.mdnsRecordType)
-        assertEquals("batch=2;dup=2", state.mdnsTuning)
+        assertEquals("workers=6;window=4096", state.mdnsTuning)
         assertFalse(state.mdnsBlockQuic)
         assertEquals("53", state.port)
 
-        val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
-        assertEquals(EConfigType.MASTERDNS, restored.configType)
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals(EConfigType.TAPTAPDNS, restored.configType)
         assertEquals("mdns.example.com", restored.mdnsDomain)
         // The domain is mirrored into server with port 53.
         assertEquals("mdns.example.com", restored.server)
@@ -47,14 +47,14 @@ class ServerUiStateMasterDnsTest {
         assertEquals(3, restored.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", restored.mdnsResolvers)
         assertEquals(16, restored.mdnsRecordType)
-        assertEquals("batch=2;dup=2", restored.mdnsTuning)
+        assertEquals("workers=6;window=4096", restored.mdnsTuning)
         assertEquals(false, restored.mdnsBlockQuic)
         assertNull(restored.password)
     }
 
     @Test
-    fun masterDnsDefaultsForNewProfile() {
-        val state = ServerUiState.fromProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+    fun taptapDnsDefaultsForNewProfile() {
+        val state = ServerUiState.fromProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
 
         assertEquals("", state.mdnsDomain)
         assertEquals("", state.mdnsKey)
@@ -72,14 +72,14 @@ class ServerUiStateMasterDnsTest {
     }
 
     @Test
-    fun masterDnsDomainFallsBackToMirroredServer() {
-        val profile = masterDnsProfile().apply { mdnsDomain = null }
+    fun taptapDnsDomainFallsBackToMirroredServer() {
+        val profile = taptapDnsProfile().apply { mdnsDomain = null }
         val state = ServerUiState.fromProfileItem(profile)
         assertEquals("mdns.example.com", state.mdnsDomain)
     }
 
     @Test
-    fun masterDnsFieldsDoNotMaterializeForOtherTypes() {
+    fun taptapDnsFieldsDoNotMaterializeForOtherTypes() {
         val state = ServerUiState.fromProfileItem(ProfileItem.create(EConfigType.VMESS))
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
 
@@ -95,21 +95,21 @@ class ServerUiStateMasterDnsTest {
     @Test
     fun legacyEntryWithoutRecordTypeOpensAndSavesAsHttps() {
         // Pre-fix24 entry: mdnsRecordType absent (null).
-        val legacy = masterDnsProfile().apply { mdnsRecordType = null }
+        val legacy = taptapDnsProfile().apply { mdnsRecordType = null }
         val state = ServerUiState.fromProfileItem(legacy)
         assertEquals(65, state.mdnsRecordType)
-        val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
         assertEquals(65, restored.mdnsRecordType)
     }
 
     @Test
-    fun blankMasterDnsTextIsStoredAsNull() {
-        val state = ServerUiState.fromProfileItem(masterDnsProfile()).apply {
+    fun blankTaptapDnsTextIsStoredAsNull() {
+        val state = ServerUiState.fromProfileItem(taptapDnsProfile()).apply {
             mdnsKey = "   "
             mdnsResolvers = ""
             mdnsTuning = "   "
         }
-        val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
 
         assertNull(restored.mdnsKey)
         // Empty resolvers stay null; the outbound defaults to 1.1.1.1.
@@ -120,38 +120,54 @@ class ServerUiStateMasterDnsTest {
 
     @Test
     fun blockQuicPredicateDefaultsOnUnlessOptedOut() {
-        val profile = masterDnsProfile()
+        val profile = taptapDnsProfile()
         // Pre-fix26 entries have no value stored: block is on.
         profile.mdnsBlockQuic = null
-        assertTrue(profile.isMasterDnsBlockQuic())
+        assertTrue(profile.isTaptapDnsBlockQuic())
         profile.mdnsBlockQuic = true
-        assertTrue(profile.isMasterDnsBlockQuic())
+        assertTrue(profile.isTaptapDnsBlockQuic())
         profile.mdnsBlockQuic = false
-        assertFalse(profile.isMasterDnsBlockQuic())
+        assertFalse(profile.isTaptapDnsBlockQuic())
     }
 
     @Test
     fun legacyEntryWithoutBlockQuicOpensOnAndRoundTrips() {
-        val legacy = masterDnsProfile().apply { mdnsBlockQuic = null }
+        val legacy = taptapDnsProfile().apply { mdnsBlockQuic = null }
         val state = ServerUiState.fromProfileItem(legacy)
         assertTrue(state.mdnsBlockQuic)
-        val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
         assertEquals(true, restored.mdnsBlockQuic)
-        assertTrue(restored.isMasterDnsBlockQuic())
+        assertTrue(restored.isTaptapDnsBlockQuic())
     }
 
     @Test
     fun blockQuicToggleRoundTripsBothWays() {
-        val state = ServerUiState.fromProfileItem(masterDnsProfile())
+        val state = ServerUiState.fromProfileItem(taptapDnsProfile())
         assertFalse(state.mdnsBlockQuic)
         state.mdnsBlockQuic = true
-        val on = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        val on = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
         assertEquals(true, on.mdnsBlockQuic)
         val reopened = ServerUiState.fromProfileItem(on)
         assertTrue(reopened.mdnsBlockQuic)
         reopened.mdnsBlockQuic = false
-        val off = reopened.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        val off = reopened.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
         assertEquals(false, off.mdnsBlockQuic)
         assertFalse(ServerUiState.fromProfileItem(off).mdnsBlockQuic)
+    }
+
+    @Test
+    fun noneMethodRoundTripsWithoutKey() {
+        val legacy = taptapDnsProfile().apply {
+            mdnsMethod = 0
+            mdnsKey = null
+        }
+        val state = ServerUiState.fromProfileItem(legacy)
+        assertEquals(0, state.mdnsMethod)
+        assertEquals("", state.mdnsKey)
+
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals(0, restored.mdnsMethod)
+        assertNull(restored.mdnsKey)
+        assertTrue(restored.isTaptapDnsValid())
     }
 }

@@ -34,7 +34,7 @@ object CoreOutboundBuilder {
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.SSH -> toOutboundSsh(profileItem, operatorDnsForSshDnstt(profileItem))
-            EConfigType.MASTERDNS -> toOutboundMasterDns(profileItem)
+            EConfigType.TAPTAPDNS -> toOutboundTaptapDns(profileItem)
             else -> null
         }
 
@@ -57,7 +57,7 @@ object CoreOutboundBuilder {
                 || protocol.equals(EConfigType.HYSTERIA2.name, true)
                 || protocol.equals(EConfigType.HYSTERIA.name, true)
                 || protocol.equals(EConfigType.SSH.name, true)
-                || protocol.equals(AppConfig.MASTERDNS, true)
+                || protocol.equals(AppConfig.TAPTAPDNS, true)
             ) {
                 muxEnabled = false
             } else if (outbound.streamSettings?.network == NetworkType.XHTTP.type) {
@@ -93,7 +93,7 @@ object CoreOutboundBuilder {
             EConfigType.SOCKS,
             EConfigType.HTTP,
             EConfigType.SSH,
-            EConfigType.MASTERDNS,
+            EConfigType.TAPTAPDNS,
             EConfigType.TROJAN -> OutboundBean(
                 protocol = configType.name.lowercase(),
                 settings = OutboundBean.OutSettingsBean(),
@@ -385,23 +385,23 @@ object CoreOutboundBuilder {
     }
 
     /**
-     * Resolver list for the MasterDnsVPN outbound: the entry's
+     * Resolver list for the TaptapDNS outbound: the entry's
      * comma-separated text split, trimmed, blanks dropped,
      * duplicates removed (first wins); empty means the default
      * resolver. Pure so the mapping stays unit-testable.
      */
-    internal fun masterDnsResolversFor(profileItem: ProfileItem): List<String> {
+    internal fun taptapDnsResolversFor(profileItem: ProfileItem): List<String> {
         val parsed = profileItem.mdnsResolvers.orEmpty()
             .split(Regex("[,;\\s]+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-        return parsed.ifEmpty { AppConfig.MASTERDNS_DEFAULT_RESOLVERS.split(",") }
+        return parsed.ifEmpty { AppConfig.TAPTAPDNS_DEFAULT_RESOLVERS.split(",") }
     }
 
     /**
-     * Builds the native MasterDnsVPN outbound (protocol
-     * "masterdns" in the forked core). The settings contract is
+     * Builds the native TaptapDNS outbound (protocol
+     * "taptapdns" in the forked core). The settings contract is
      * {"domain","key","method","resolvers","relay",
      * "record_type", "tuning"}: method is
      * the DATA_ENCRYPTION_METHOD id as a JSON number (default
@@ -414,18 +414,18 @@ object CoreOutboundBuilder {
      * mapping is unit-testable: convert() reads MMKV and cannot
      * run on plain JVM tests.
      */
-    internal fun toOutboundMasterDns(profileItem: ProfileItem): OutboundBean? {
-        val outboundBean = createInitOutbound(EConfigType.MASTERDNS)
+    internal fun toOutboundTaptapDns(profileItem: ProfileItem): OutboundBean? {
+        val outboundBean = createInitOutbound(EConfigType.TAPTAPDNS)
 
         outboundBean?.settings?.let { settings ->
             settings.domain = profileItem.mdnsDomain.nullIfBlank()
                 ?: profileItem.server.nullIfBlank()
             settings.key = profileItem.mdnsKey?.trim().orEmpty()
-            settings.method = AppConfig.masterDnsMethodOrDefault(profileItem.mdnsMethod)
-            settings.resolvers = masterDnsResolversFor(profileItem)
+            settings.method = AppConfig.taptapDnsMethodOrDefault(profileItem.mdnsMethod)
+            settings.resolvers = taptapDnsResolversFor(profileItem)
             settings.relay = profileItem.mdnsRelay?.trim().nullIfBlank()
             settings.recordType =
-                AppConfig.masterDnsRecordTypeOrDefault(profileItem.mdnsRecordType)
+                AppConfig.taptapDnsRecordTypeOrDefault(profileItem.mdnsRecordType)
             // fix25 tuning passes through untouched; the core
             // parses, clamps and ignores unknown keys. Blank
             // stays absent so the core defaults apply.

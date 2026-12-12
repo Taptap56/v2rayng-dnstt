@@ -109,7 +109,10 @@ jobs:
         # so grep the package names from the proto descriptors instead.)
         unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.ssh"
         unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.dnstt"
-        unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.masterdns"
+        # Transitional: accepts the old masterdns package until the
+        # AndroidLibXrayLite submodule is bumped to the TaptapDNS
+        # core; tighten to taptapdns only at that bump.
+        unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -E "xray\.proxy\.(taptapdns|masterdns)"
 
     - name: Setup Java
       uses: actions/setup-java@v6.1.0
@@ -137,9 +140,9 @@ jobs:
           --tests "com.v2ray.ang.fmt.SshFmtTest" \
           --tests "com.v2ray.ang.fmt.ShadowsocksFmtTest" \
           --tests "com.v2ray.ang.fmt.TrojanFmtTest" \
-          --tests "com.v2ray.ang.core.MasterDnsTest" \
-          --tests "com.v2ray.ang.fmt.MasterDnsFmtTest" \
-          --tests "com.v2ray.ang.ui.server.ServerUiStateMasterDnsTest"
+          --tests "com.v2ray.ang.core.TaptapDnsTest" \
+          --tests "com.v2ray.ang.fmt.TaptapDnsFmtTest" \
+          --tests "com.v2ray.ang.ui.server.ServerUiStateTaptapDnsTest"
 
     - name: Decode release keystore (stable signing, v6)
       env:
@@ -179,7 +182,7 @@ jobs:
         # inside libgojni.so (native DNSTT, no bundled binary).
         unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.ssh"
         unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.dnstt"
-        unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.masterdns"
+        unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -E "xray\.proxy\.(taptapdns|masterdns)"
         # The dnstt-client binary must be GONE: DNSTT is fully native now.
         if unzip -l "$APK" | grep -q "assets/dnstt-client"; then
           echo "ERROR: assets/dnstt-client is still in the APK" >&2

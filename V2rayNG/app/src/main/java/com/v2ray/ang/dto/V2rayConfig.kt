@@ -90,25 +90,25 @@ data class V2rayConfig(
             var flow: String? = null,
             /*Trojan/Shadowsocks*/
             var password: String? = null,
-            /*Shadowsocks: cipher name (String). MasterDnsVPN:
+            /*Shadowsocks: cipher name (String). TaptapDNS:
              * DATA_ENCRYPTION_METHOD id (Int) — the core contract
              * wants a JSON number, so the field is Any and Gson
              * writes each protocol's own type. */
             var method: Any? = null,
-            /*MasterDnsVPN*/
+            /*TaptapDNS*/
             var domain: String? = null,
             var key: String? = null,
             var resolvers: List<String>? = null,
             var relay: String? = null,
-            /*MasterDnsVPN query record type (fix24): 65=HTTPS
+            /*TaptapDNS query record type (fix24): 65=HTTPS
              * (1FT2, default), 64=SVCB (1F), 16=TXT. Only the
-             * masterdns builder sets it; null (every other
+             * taptapdns builder sets it; null (every other
              * outbound) is omitted by Gson, like relay. The core
              * contract key is snake_case, hence SerializedName.*/
             @SerializedName("record_type")
             var recordType: Int? = null,
-            /*MasterDnsVPN per-entry tuning (fix25),
-             * "key=value;..." — only the masterdns builder
+            /*TaptapDNS per-entry tuning (fix25),
+             * "key=value;..." — only the taptapdns builder
              * sets it; null (blank tuning / every other
              * outbound) is omitted by Gson, like relay.*/
             var tuning: String? = null,

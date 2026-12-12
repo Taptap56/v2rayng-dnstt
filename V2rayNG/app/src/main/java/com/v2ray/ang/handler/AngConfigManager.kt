@@ -15,7 +15,7 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
-import com.v2ray.ang.fmt.MasterDnsFmt
+import com.v2ray.ang.fmt.TaptapDnsFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
 import com.v2ray.ang.fmt.SshFmt
@@ -53,7 +53,9 @@ object AngConfigManager {
             EConfigType.HYSTERIA2.protocolScheme to Hysteria2Fmt::parse,
             AppConfig.HY2 to Hysteria2Fmt::parse,
             EConfigType.SSH.protocolScheme to SshFmt::parse,
-            EConfigType.MASTERDNS.protocolScheme to MasterDnsFmt::parse,
+            EConfigType.TAPTAPDNS.protocolScheme to TaptapDnsFmt::parse,
+            // Legacy MasterDnsVPN links import as TaptapDNS.
+            AppConfig.TAPTAPDNS_LEGACY_SCHEME to TaptapDnsFmt::parse,
         )
     }
 
@@ -170,7 +172,7 @@ object AngConfigManager {
                 EConfigType.WIREGUARD -> WireguardFmt.toUri(config)
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
                 EConfigType.SSH -> SshFmt.toUri(config)
-                EConfigType.MASTERDNS -> MasterDnsFmt.toUri(config)
+                EConfigType.TAPTAPDNS -> TaptapDnsFmt.toUri(config)
                 else -> {}
             }
         } catch (e: Exception) {

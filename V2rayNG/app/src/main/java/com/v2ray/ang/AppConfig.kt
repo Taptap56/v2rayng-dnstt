@@ -96,55 +96,95 @@ object AppConfig {
     /** Protocol identifiers. */
     const val PROTOCOL_FREEDOM = "freedom"
 
-    /** MasterDnsVPN (native "masterdns" outbound in the forked
-     * core): a DNS tunnel to the entry's own domain, keyed by the
-     * entry's encryption key. The settings contract with the core
-     * is {"domain","key","method","resolvers","relay",
-     * "record_type"}; method values are
-     * MasterDnsVPN's DATA_ENCRYPTION_METHOD ids (internal/security
-     * EncryptionMethodName): 1=XOR, 2=ChaCha20, 3=AES-128-GCM,
-     * 4=AES-192-GCM, 5=AES-256-GCM. Method 0 (NONE) is not
-     * offered by the editor, so anything outside 1..5 falls back
-     * to the ChaCha20 default. */
-    const val MASTERDNS = "masterdns"
-    // fix23: three resolvers by default (the trio the official CLI
-    // is proven with). A single resolver made tunnel startup
+    /** TaptapDNS (native "taptapdns" outbound in the forked
+     * core; replaces the MasterDnsVPN entry — same stored
+     * profile fields and configType value 11, see EConfigType):
+     * a DNS tunnel to the entry's own domain, keyed by the
+     * entry's encryption key. The settings contract with the
+     * core is {"domain","key","method","resolvers","relay",
+     * "record_type","tuning"}, unchanged from the masterdns
+     * outbound; method values are the same encryption method
+     * ids: 0=NONE, 1=XOR, 2=ChaCha20, 3=AES-128-GCM,
+     * 4=AES-192-GCM, 5=AES-256-GCM. All six are offered by the
+     * editor; NONE needs no key. */
+    const val TAPTAPDNS = "taptapdns"
+    // Three resolvers by default (the trio proven with the
+    // predecessor entry). A single resolver made tunnel startup
     // hostage to one anycast path on mobile networks.
-    const val MASTERDNS_DEFAULT_RESOLVERS = "1.1.1.1,1.0.0.1,8.8.8.8"
-    const val MASTERDNS_METHOD_XOR = 1
-    const val MASTERDNS_METHOD_CHACHA20 = 2
-    const val MASTERDNS_METHOD_AES128_GCM = 3
-    const val MASTERDNS_METHOD_AES192_GCM = 4
-    const val MASTERDNS_METHOD_AES256_GCM = 5
-    const val MASTERDNS_DEFAULT_METHOD = MASTERDNS_METHOD_CHACHA20
+    const val TAPTAPDNS_DEFAULT_RESOLVERS = "1.1.1.1,1.0.0.1,8.8.8.8"
+    const val TAPTAPDNS_METHOD_NONE = 0
+    const val TAPTAPDNS_METHOD_XOR = 1
+    const val TAPTAPDNS_METHOD_CHACHA20 = 2
+    const val TAPTAPDNS_METHOD_AES128_GCM = 3
+    const val TAPTAPDNS_METHOD_AES192_GCM = 4
+    const val TAPTAPDNS_METHOD_AES256_GCM = 5
+    const val TAPTAPDNS_DEFAULT_METHOD = TAPTAPDNS_METHOD_CHACHA20
 
-    /** A stored/imported method outside the offered 1..5 range
-     * (including null and MasterDnsVPN's 0=NONE) becomes the
-     * ChaCha20 default instead of reaching the core. */
-    fun masterDnsMethodOrDefault(v: Int?): Int =
-        v?.takeIf { it in MASTERDNS_METHOD_XOR..MASTERDNS_METHOD_AES256_GCM }
-            ?: MASTERDNS_DEFAULT_METHOD
+    /** A stored/imported method outside the offered 0..5 range
+     * (including null from entries saved before a method was
+     * stored) becomes the ChaCha20 default instead of reaching
+     * the core. An explicit 0 stays NONE: the old MasterDnsVPN
+     * editor/importer never stored 0 (it normalized to
+     * ChaCha20), so a stored 0 can only be a deliberate NONE. */
+    fun taptapDnsMethodOrDefault(v: Int?): Int =
+        v?.takeIf { it in TAPTAPDNS_METHOD_NONE..TAPTAPDNS_METHOD_AES256_GCM }
+            ?: TAPTAPDNS_DEFAULT_METHOD
 
-    // fix24: tunnel query record type. TXT (16, the upstream
-    // MasterDnsVPN transport) is filtered by some operators, so
-    // the default is HTTPS (65, "1FT2" like DNSTT); SVCB (64,
+    // Tunnel query record type. TXT (16) is filtered by some
+    // operators, so the default is HTTPS (65, "1FT2" like
+    // DNSTT); SVCB (64,
     // "1F") is the other DNSTT-style option. The core maps
     // 0/65 -> HTTPS, 64 -> SVCB, 16 -> TXT and rejects the rest.
-    const val MASTERDNS_RECORD_TXT = 16
-    const val MASTERDNS_RECORD_SVCB = 64
-    const val MASTERDNS_RECORD_HTTPS = 65
-    const val MASTERDNS_DEFAULT_RECORD_TYPE = MASTERDNS_RECORD_HTTPS
+    const val TAPTAPDNS_RECORD_TXT = 16
+    const val TAPTAPDNS_RECORD_SVCB = 64
+    const val TAPTAPDNS_RECORD_HTTPS = 65
+    const val TAPTAPDNS_DEFAULT_RECORD_TYPE = TAPTAPDNS_RECORD_HTTPS
 
     /** A stored/imported record type outside {16, 64, 65}
      * (including null from pre-fix24 entries) becomes the HTTPS
      * (1FT2) default instead of reaching the core, so old
      * entries switch off TXT without being edited. */
-    fun masterDnsRecordTypeOrDefault(v: Int?): Int =
+    fun taptapDnsRecordTypeOrDefault(v: Int?): Int =
         v?.takeIf {
-            it == MASTERDNS_RECORD_TXT ||
-                it == MASTERDNS_RECORD_SVCB ||
-                it == MASTERDNS_RECORD_HTTPS
-        } ?: MASTERDNS_DEFAULT_RECORD_TYPE
+            it == TAPTAPDNS_RECORD_TXT ||
+                it == TAPTAPDNS_RECORD_SVCB ||
+                it == TAPTAPDNS_RECORD_HTTPS
+        } ?: TAPTAPDNS_DEFAULT_RECORD_TYPE
+
+    /** MasterDnsVPN-era tuning keys. The TaptapDNS core ignores
+     * them all except "workers" — which it does honor, but with
+     * a far larger default (32) than the old range (2..8), so a
+     * carried-over workers=6 would silently slow the entry.
+     * Legacy tuning is therefore stripped on migration (stored
+     * MASTERDNS profile) and on masterdns:// import; new keys
+     * (fecdata, window, ...) and unknown keys are kept. */
+    val TAPTAPDNS_LEGACY_TUNING_KEYS = setOf(
+        "batch", "dup", "setupdup", "maxdown", "mindown", "maxup",
+        "workers", "ping", "nackgap", "nackrep", "nackdelay",
+        "rto", "strategy", "microburst"
+    )
+
+    /** Drops legacy MasterDnsVPN tuning keys from a
+     * "key=value;..." string; null when nothing remains, so
+     * the core defaults apply. */
+    fun taptapDnsSanitizeLegacyTuning(tuning: String?): String? =
+        tuning?.split(";")
+            ?.map { it.trim() }
+            ?.filter { segment ->
+                segment.isNotEmpty() &&
+                    segment.substringBefore("=").trim().lowercase() !in
+                    TAPTAPDNS_LEGACY_TUNING_KEYS
+            }
+            ?.joinToString(";")
+            ?.takeIf { it.isNotEmpty() }
+
+    /** True when stored profile JSON was written by a
+     * MasterDnsVPN-era build (enum name MASTERDNS, compact or
+     * pretty-printed). Such a profile migrates on decode: see
+     * ProfileItem.migrateLegacyTaptapDnsTuning. */
+    fun isLegacyTaptapDnsStoredJson(json: String): Boolean =
+        json.contains("\"configType\":\"MASTERDNS\"") ||
+            json.contains("\"configType\": \"MASTERDNS\"")
 
     /** Broadcast actions. */
     const val BROADCAST_ACTION_SERVICE = "$ANG_PACKAGE.action.service"
@@ -424,7 +464,11 @@ object AppConfig {
     const val SOCKS4 = "socks4://"
     const val SOCKS5 = "socks5://"
     const val SSH = "ssh://"
-    const val MASTERDNS_SCHEME = "$MASTERDNS://"
+    const val TAPTAPDNS_SCHEME = "$TAPTAPDNS://"
+
+    /** Pre-TaptapDNS share links: still accepted on import,
+     * producing the same TaptapDNS entry; never written. */
+    const val TAPTAPDNS_LEGACY_SCHEME = "masterdns://"
     const val HTTP = "http://"
     const val VLESS = "vless://"
     const val TROJAN = "trojan://"

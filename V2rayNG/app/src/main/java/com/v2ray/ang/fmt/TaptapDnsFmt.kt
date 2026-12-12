@@ -10,29 +10,33 @@ import com.v2ray.ang.util.Utils
 import java.net.URI
 import java.net.URISyntaxException
 
-object MasterDnsFmt : FmtBase() {
+object TaptapDnsFmt : FmtBase() {
 
     /**
-     * Parses a MasterDnsVPN URL into a ProfileItem:
-     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7&rtype=65&tuning=batch%3D1%3Bdup%3D1#remarks
-     * method is the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20,
-     * 3/4/5=AES-128/192/256-GCM; missing or out of range becomes
-     * the ChaCha20 default). rtype is the tunnel query record
-     * type (65=HTTPS/1FT2 default, 64=SVCB/1F, 16=TXT; missing
-     * or invalid becomes 65, so pre-fix24 links switch off TXT).
-     * tuning is the fix25 per-entry tuning string
+     * Parses a TaptapDNS URL into a ProfileItem:
+     * taptapdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7&rtype=65&tuning=workers%3D6%3Bwindow%3D4096#remarks
+     * The legacy masterdns:// scheme parses identically (the
+     * scheme is not inspected here; AngConfigManager routes
+     * both to this parser), so old MasterDnsVPN links import
+     * as the same TaptapDNS entry.
+     * method is the encryption method id (0=NONE, 1=XOR,
+     * 2=ChaCha20, 3/4/5=AES-128/192/256-GCM; missing or out of
+     * range becomes the ChaCha20 default). rtype is the tunnel
+     * query record type (65=HTTPS/1FT2 default, 64=SVCB/1F,
+     * 16=TXT; missing or invalid becomes 65).
+     * tuning is the per-entry tuning string
      * ("key=value;...", URL-encoded in the link; missing =
      * core defaults). "resolvers" is accepted as an alias
      * of "resolver". The domain is mirrored into server with port
      * 53, like the editor saves it.
      *
-     * @param str the MasterDnsVPN URL string to parse
+     * @param str the TaptapDNS URL string to parse
      * @return the parsed ProfileItem object, or null if parsing fails
      */
     fun parse(str: String): ProfileItem? {
-        val config = ProfileItem.create(EConfigType.MASTERDNS)
+        val config = ProfileItem.create(EConfigType.TAPTAPDNS)
 
-        // "masterdns://" has no authority, so java.net.URI rejects
+        // "taptapdns://" has no authority, so java.net.URI rejects
         // it; a bare scheme is not a server, so it parses as null.
         val uri = try {
             URI(Utils.fixIllegalUrl(str))
@@ -46,13 +50,13 @@ object MasterDnsFmt : FmtBase() {
         config.server = domain
         config.serverPort = "53"
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).let { it.ifEmpty { "none" } }
-        config.mdnsMethod = AppConfig.MASTERDNS_DEFAULT_METHOD
-        config.mdnsRecordType = AppConfig.MASTERDNS_DEFAULT_RECORD_TYPE
+        config.mdnsMethod = AppConfig.TAPTAPDNS_DEFAULT_METHOD
+        config.mdnsRecordType = AppConfig.TAPTAPDNS_DEFAULT_RECORD_TYPE
 
         if (!uri.rawQuery.isNullOrEmpty()) {
             val queryParam = parseQuery(uri.rawQuery)
             config.mdnsKey = queryParam["key"]?.trim()?.nullIfBlank()
-            config.mdnsMethod = AppConfig.masterDnsMethodOrDefault(
+            config.mdnsMethod = AppConfig.taptapDnsMethodOrDefault(
                 queryParam["method"]?.trim()?.toIntOrNull()
             )
             val resolvers = (queryParam["resolver"] ?: queryParam["resolvers"])
@@ -63,18 +67,25 @@ object MasterDnsFmt : FmtBase() {
                 .orEmpty()
             config.mdnsResolvers = resolvers.joinToString(",").nullIfBlank()
             config.mdnsRelay = queryParam["relay"]?.trim()?.nullIfBlank()
-            config.mdnsRecordType = AppConfig.masterDnsRecordTypeOrDefault(
+            config.mdnsRecordType = AppConfig.taptapDnsRecordTypeOrDefault(
                 queryParam["rtype"]?.trim()?.toIntOrNull()
             )
             config.mdnsTuning = queryParam["tuning"]?.trim()?.nullIfBlank()
+            // A legacy masterdns:// link carries MasterDnsVPN
+            // tuning keys; strip them like stored-profile
+            // migration (old workers= would slow the new core).
+            // A taptapdns:// link's tuning passes through as-is.
+            if (str.startsWith(AppConfig.TAPTAPDNS_LEGACY_SCHEME, ignoreCase = true)) {
+                config.migrateLegacyTaptapDnsTuning()
+            }
         }
 
         return config
     }
 
     /**
-     * Converts a ProfileItem object to a MasterDnsVPN URI string
-     * (without the "masterdns://" scheme prefix; shareConfig
+     * Converts a ProfileItem object to a TaptapDNS URI string
+     * (without the "taptapdns://" scheme prefix; shareConfig
      * prepends it). The key and remarks are URL-encoded; each
      * resolver is encoded separately so the comma separator stays
      * a literal comma, as in the link format above.
@@ -84,13 +95,13 @@ object MasterDnsFmt : FmtBase() {
      */
     fun toUri(config: ProfileItem): String {
         val domain = config.mdnsDomain.nullIfBlank() ?: config.server.orEmpty()
-        val method = AppConfig.masterDnsMethodOrDefault(config.mdnsMethod)
+        val method = AppConfig.taptapDnsMethodOrDefault(config.mdnsMethod)
         val resolvers = config.mdnsResolvers.orEmpty()
             .split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
-            .ifEmpty { AppConfig.MASTERDNS_DEFAULT_RESOLVERS.split(",") }
+            .ifEmpty { AppConfig.TAPTAPDNS_DEFAULT_RESOLVERS.split(",") }
 
         val query = buildList {
             config.mdnsKey?.trim()?.nullIfBlank()?.let {
@@ -104,7 +115,7 @@ object MasterDnsFmt : FmtBase() {
             // Always written (like method), so a shared link
             // never silently changes transport on import.
             add(
-                "rtype=" + AppConfig.masterDnsRecordTypeOrDefault(
+                "rtype=" + AppConfig.taptapDnsRecordTypeOrDefault(
                     config.mdnsRecordType
                 )
             )

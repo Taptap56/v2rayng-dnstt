@@ -161,12 +161,16 @@ data class ProfileItem(
     var sshSniVersion: String? = null,
     var sshInsecure: Boolean? = null,
 
-    // MasterDnsVPN: only used by EConfigType.MASTERDNS. mdnsDomain
+    // TaptapDNS: only used by EConfigType.TAPTAPDNS. The field
+    // names keep their mdns* spelling from the MasterDnsVPN
+    // entry this replaces: they are the stored Gson keys, so
+    // renaming them would orphan every saved entry. mdnsDomain
     // is the tunnel domain (also mirrored into server, with
     // serverPort "53", so the server list/description stay
-    // meaningful), mdnsKey the encryption key (never logged),
-    // mdnsMethod the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20
-    // default, 3/4/5=AES-128/192/256-GCM), mdnsResolvers the DNS
+    // meaningful), mdnsKey the encryption key (never logged;
+    // not needed for method NONE), mdnsMethod the encryption
+    // method id (0=NONE, 1=XOR, 2=ChaCha20 default,
+    // 3/4/5=AES-128/192/256-GCM), mdnsResolvers the DNS
     // resolvers as comma-separated text (empty = 1.1.1.1,1.0.0.1,8.8.8.8). New
     // fields only: absent in older configs, which Gson reads as
     // null.
@@ -175,45 +179,63 @@ data class ProfileItem(
     var mdnsMethod: Int? = null,
     var mdnsResolvers: String? = null,
     // mdnsRelay: optional UDP relay address on the server
-    // ("ip" or "ip:port", fix23). Empty = core derives it from
-    // the domain delegation (ns1.<parent> glue).
+    // ("ip" or "ip:port"). Empty = core derives it.
     var mdnsRelay: String? = null,
-    // mdnsRecordType: tunnel query record type (fix24):
+    // mdnsRecordType: tunnel query record type:
     // 65=HTTPS/1FT2 (default), 64=SVCB/1F, 16=TXT. Null in
-    // pre-fix24 entries, which Gson reads as null and the
+    // older entries, which Gson reads as null and the
     // outbound builder maps to the 65 default.
     var mdnsRecordType: Int? = null,
-    // mdnsTuning: optional per-entry client tuning (fix25),
-    // "key=value;key=value" (batch/dup/setupdup/maxdown/
-    // mindown/maxup/workers/ping/nackgap/nackdelay/nackrep/
-    // rto/strategy/microburst; the core clamps and ignores
-    // unknown keys).
-    // Null/blank = fix25 download defaults (batch=1, dup=1,
-    // setupdup=2, maxdown=1200). Absent in older configs,
-    // which Gson reads as null.
+    // mdnsTuning: optional per-entry client tuning,
+    // "key=value;key=value" (workers/fecdata/fecparity/window/
+    // interval/resend/downmtu/upmtu/hold/balanced/blockquic;
+    // passed to the core untouched, which clamps and ignores
+    // unknown keys). Null/blank = core defaults. A tuning
+    // string saved by the MasterDnsVPN entry is NOT carried
+    // over as-is: its legacy keys are stripped on migration
+    // (migrateLegacyTaptapDnsTuning), because the new core
+    // honors a carried-over workers= at its old small value.
     var mdnsTuning: String? = null,
-    // mdnsBlockQuic: block UDP/443 (QUIC) for this entry
-    // (fix26). Null in older entries and means ON (opt-out):
+    // mdnsBlockQuic: block UDP/443 (QUIC) for this entry.
+    // Null in older entries and means ON (opt-out):
     // QUIC over the UDP relay suffers head-of-line blocking,
     // so apps like YouTube fall back to TCP, which the tunnel
     // pulls far better. Only an explicit false disables it.
     var mdnsBlockQuic: Boolean? = null,
 ) {
 
-    /** True when this is a MasterDnsVPN entry with the domain and
-     * key it needs and an offered encryption method. */
-    fun isMasterDnsValid(): Boolean =
-        configType == EConfigType.MASTERDNS &&
+    /** True when this is a TaptapDNS entry with the domain it
+     * needs, an offered encryption method, and a key unless
+     * the method is NONE (0), which needs none. A null method
+     * is the legacy unset value and means the ChaCha20
+     * default, so it still needs a key. */
+    fun isTaptapDnsValid(): Boolean =
+        configType == EConfigType.TAPTAPDNS &&
             !mdnsDomain.isNullOrBlank() &&
-            !mdnsKey.isNullOrBlank() &&
-            (mdnsMethod == null || mdnsMethod in 1..5) &&
+            (mdnsMethod == AppConfig.TAPTAPDNS_METHOD_NONE ||
+                !mdnsKey.isNullOrBlank()) &&
+            (mdnsMethod == null || mdnsMethod in 0..5) &&
             (mdnsRecordType == null ||
                 mdnsRecordType == 16 || mdnsRecordType == 64 || mdnsRecordType == 65)
 
     /** True when QUIC (UDP/443) should be blocked for this
-     * MasterDnsVPN entry: on unless explicitly turned off, so
+     * TaptapDNS entry: on unless explicitly turned off, so
      * entries saved before the toggle existed are covered. */
-    fun isMasterDnsBlockQuic(): Boolean = mdnsBlockQuic != false
+    fun isTaptapDnsBlockQuic(): Boolean = mdnsBlockQuic != false
+
+    /** Migration for a profile stored by a MasterDnsVPN-era
+     * build: strip legacy tuning keys (see
+     * AppConfig.TAPTAPDNS_LEGACY_TUNING_KEYS) so an old
+     * workers=6 cannot slow the TaptapDNS core, whose workers
+     * default is 32. Applied on decode; the cleaned value is
+     * what the outbound, editor and share link see, and it
+     * persists on the next save (which also rewrites the enum
+     * name to TAPTAPDNS, so this runs only until then). */
+    fun migrateLegacyTaptapDnsTuning() {
+        if (configType == EConfigType.TAPTAPDNS) {
+            mdnsTuning = AppConfig.taptapDnsSanitizeLegacyTuning(mdnsTuning)
+        }
+    }
 
     /** True when DNSTT is enabled and has the NS domain and server public key it needs. */
     fun isDnsttEnabled(): Boolean =

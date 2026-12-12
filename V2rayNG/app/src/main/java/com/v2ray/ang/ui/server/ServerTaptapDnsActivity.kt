@@ -12,27 +12,29 @@ import com.v2ray.ang.ui.compose.FormTextField
 import com.v2ray.ang.ui.compose.SettingsSwitchItem
 
 /**
- * MasterDnsVPN server editor. The entry is a first-class Xray
- * outbound (protocol "masterdns" in the forked core): the core
+ * TaptapDNS server editor. The entry is a first-class Xray
+ * outbound (protocol "taptapdns" in the forked core): the core
  * tunnels through DNS queries for the entry's domain, sent to
  * the entry's resolvers and encrypted with the entry's key. The
  * domain is mirrored into the profile's server field (port 53)
  * by ServerUiState, so there are no address/port fields here.
  */
-class ServerMasterDnsActivity : BaseServerActivity() {
+class ServerTaptapDnsActivity : BaseServerActivity() {
 
-    override val serverConfigType: EConfigType = EConfigType.MASTERDNS
+    override val serverConfigType: EConfigType = EConfigType.TAPTAPDNS
 
     override fun validateCommonConfig(state: ServerUiState, config: ProfileItem): Boolean {
         // The key is the credential; the shared password check in
         // BaseServerActivity does not apply (password stays null).
-        val keyErr = config.mdnsKey.isNullOrBlank()
+        // Method NONE needs no key.
+        val keyErr = config.mdnsMethod != AppConfig.TAPTAPDNS_METHOD_NONE &&
+            config.mdnsKey.isNullOrBlank()
         state.isPasswordError = keyErr
         return !keyErr
     }
 
     override fun validateProtocolConfig(config: ProfileItem): Boolean =
-        config.isMasterDnsValid()
+        config.isTaptapDnsValid()
 
     @Composable
     override fun ScreenContent() {
@@ -47,7 +49,7 @@ class ServerMasterDnsActivity : BaseServerActivity() {
         }
 
         ServerEditorScaffold(
-            title = stringResource(R.string.server_lab_masterdns),
+            title = stringResource(R.string.server_lab_taptapdns),
             onSaveClick = { saveServer(uiState) }
         ) {
             FormTextField(
@@ -57,7 +59,7 @@ class ServerMasterDnsActivity : BaseServerActivity() {
                 isError = uiState.isRemarksError
             )
             FormTextField(
-                label = stringResource(R.string.server_lab_masterdns_domain),
+                label = stringResource(R.string.server_lab_taptapdns_domain),
                 value = uiState.mdnsDomain,
                 onValueChange = {
                     uiState.mdnsDomain = it
@@ -68,58 +70,58 @@ class ServerMasterDnsActivity : BaseServerActivity() {
                 isError = uiState.isAddressError
             )
             FormTextField(
-                label = stringResource(R.string.server_lab_masterdns_key),
+                label = stringResource(R.string.server_lab_taptapdns_key),
                 value = uiState.mdnsKey,
                 onValueChange = { uiState.mdnsKey = it },
                 isError = uiState.isPasswordError
             )
             // Encryption method labels are protocol names, so they
             // are not localized (same as the SSH layer chips). The
-            // values are MasterDnsVPN's DATA_ENCRYPTION_METHOD ids.
+            // values are the encryption method ids (0=NONE..5).
             FormDropdownField(
-                stringResource(R.string.server_lab_masterdns_method),
-                masterDnsMethodLabel(uiState.mdnsMethod),
-                listOf("ChaCha20", "AES-128-GCM", "AES-192-GCM", "AES-256-GCM", "XOR"),
-                { uiState.mdnsMethod = masterDnsMethodValue(it) }
+                stringResource(R.string.server_lab_taptapdns_method),
+                taptapDnsMethodLabel(uiState.mdnsMethod),
+                listOf("ChaCha20", "AES-128-GCM", "AES-192-GCM", "AES-256-GCM", "XOR", "NONE"),
+                { uiState.mdnsMethod = taptapDnsMethodValue(it) }
             )
             // Record type labels are protocol names, not
             // localized (same as the method dropdown above).
             // TXT is filtered by some operators, so HTTPS
             // (1FT2) is the default.
             FormDropdownField(
-                stringResource(R.string.server_lab_masterdns_record_type),
-                masterDnsRecordTypeLabel(uiState.mdnsRecordType),
+                stringResource(R.string.server_lab_taptapdns_record_type),
+                taptapDnsRecordTypeLabel(uiState.mdnsRecordType),
                 listOf("1FT2 (HTTPS)", "1F (SVCB)", "TXT"),
-                { uiState.mdnsRecordType = masterDnsRecordTypeValue(it) }
+                { uiState.mdnsRecordType = taptapDnsRecordTypeValue(it) }
             )
             FormTextField(
-                label = stringResource(R.string.server_lab_masterdns_relay),
+                label = stringResource(R.string.server_lab_taptapdns_relay),
                 value = uiState.mdnsRelay,
                 onValueChange = { uiState.mdnsRelay = it },
-                placeholder = stringResource(R.string.server_hint_masterdns_relay)
+                placeholder = stringResource(R.string.server_hint_taptapdns_relay)
             )
             FormTextField(
-                label = stringResource(R.string.server_lab_masterdns_resolvers),
+                label = stringResource(R.string.server_lab_taptapdns_resolvers),
                 value = uiState.mdnsResolvers,
                 onValueChange = { uiState.mdnsResolvers = it },
-                placeholder = stringResource(R.string.server_hint_masterdns_resolvers)
+                placeholder = stringResource(R.string.server_hint_taptapdns_resolvers)
             )
-            // Optional per-entry tuning (fix25), same
+            // Optional per-entry tuning, same
             // key=value;... shape as the DNSTT tuning field.
-            // Blank = core download defaults; the core clamps
+            // Blank = core defaults; the core clamps
             // values and ignores unknown keys.
             FormTextField(
-                label = stringResource(R.string.server_lab_masterdns_tuning),
+                label = stringResource(R.string.server_lab_taptapdns_tuning),
                 value = uiState.mdnsTuning,
                 onValueChange = { uiState.mdnsTuning = it },
-                placeholder = stringResource(R.string.server_hint_masterdns_tuning)
+                placeholder = stringResource(R.string.server_hint_taptapdns_tuning)
             )
             // QUIC (UDP/443) over the UDP relay stalls on this
             // tunnel; blocking it forces TCP fallback (fix26).
-            // On by default, including pre-fix26 entries.
+            // On by default, including older entries.
             SettingsSwitchItem(
-                title = stringResource(R.string.server_lab_masterdns_block_quic),
-                summary = stringResource(R.string.server_desc_masterdns_block_quic),
+                title = stringResource(R.string.server_lab_taptapdns_block_quic),
+                summary = stringResource(R.string.server_desc_taptapdns_block_quic),
                 checked = uiState.mdnsBlockQuic,
                 onCheckedChange = { uiState.mdnsBlockQuic = it }
             )
@@ -127,34 +129,36 @@ class ServerMasterDnsActivity : BaseServerActivity() {
     }
 }
 
-/** DATA_ENCRYPTION_METHOD id -> dropdown label (default ChaCha20). */
-private fun masterDnsMethodLabel(method: Int): String = when (method) {
-    AppConfig.MASTERDNS_METHOD_XOR -> "XOR"
-    AppConfig.MASTERDNS_METHOD_AES128_GCM -> "AES-128-GCM"
-    AppConfig.MASTERDNS_METHOD_AES192_GCM -> "AES-192-GCM"
-    AppConfig.MASTERDNS_METHOD_AES256_GCM -> "AES-256-GCM"
+/** Encryption method id -> dropdown label (default ChaCha20). */
+private fun taptapDnsMethodLabel(method: Int): String = when (method) {
+    AppConfig.TAPTAPDNS_METHOD_NONE -> "NONE"
+    AppConfig.TAPTAPDNS_METHOD_XOR -> "XOR"
+    AppConfig.TAPTAPDNS_METHOD_AES128_GCM -> "AES-128-GCM"
+    AppConfig.TAPTAPDNS_METHOD_AES192_GCM -> "AES-192-GCM"
+    AppConfig.TAPTAPDNS_METHOD_AES256_GCM -> "AES-256-GCM"
     else -> "ChaCha20"
 }
 
-/** Dropdown label -> DATA_ENCRYPTION_METHOD id (default ChaCha20). */
-private fun masterDnsMethodValue(label: String): Int = when (label) {
-    "XOR" -> AppConfig.MASTERDNS_METHOD_XOR
-    "AES-128-GCM" -> AppConfig.MASTERDNS_METHOD_AES128_GCM
-    "AES-192-GCM" -> AppConfig.MASTERDNS_METHOD_AES192_GCM
-    "AES-256-GCM" -> AppConfig.MASTERDNS_METHOD_AES256_GCM
-    else -> AppConfig.MASTERDNS_METHOD_CHACHA20
+/** Dropdown label -> encryption method id (default ChaCha20). */
+private fun taptapDnsMethodValue(label: String): Int = when (label) {
+    "NONE" -> AppConfig.TAPTAPDNS_METHOD_NONE
+    "XOR" -> AppConfig.TAPTAPDNS_METHOD_XOR
+    "AES-128-GCM" -> AppConfig.TAPTAPDNS_METHOD_AES128_GCM
+    "AES-192-GCM" -> AppConfig.TAPTAPDNS_METHOD_AES192_GCM
+    "AES-256-GCM" -> AppConfig.TAPTAPDNS_METHOD_AES256_GCM
+    else -> AppConfig.TAPTAPDNS_METHOD_CHACHA20
 }
 
 /** Query record type -> dropdown label (default HTTPS/1FT2). */
-private fun masterDnsRecordTypeLabel(recordType: Int): String = when (recordType) {
-    AppConfig.MASTERDNS_RECORD_SVCB -> "1F (SVCB)"
-    AppConfig.MASTERDNS_RECORD_TXT -> "TXT"
+private fun taptapDnsRecordTypeLabel(recordType: Int): String = when (recordType) {
+    AppConfig.TAPTAPDNS_RECORD_SVCB -> "1F (SVCB)"
+    AppConfig.TAPTAPDNS_RECORD_TXT -> "TXT"
     else -> "1FT2 (HTTPS)"
 }
 
 /** Dropdown label -> query record type (default HTTPS/1FT2). */
-private fun masterDnsRecordTypeValue(label: String): Int = when (label) {
-    "1F (SVCB)" -> AppConfig.MASTERDNS_RECORD_SVCB
-    "TXT" -> AppConfig.MASTERDNS_RECORD_TXT
-    else -> AppConfig.MASTERDNS_RECORD_HTTPS
+private fun taptapDnsRecordTypeValue(label: String): Int = when (label) {
+    "1F (SVCB)" -> AppConfig.TAPTAPDNS_RECORD_SVCB
+    "TXT" -> AppConfig.TAPTAPDNS_RECORD_TXT
+    else -> AppConfig.TAPTAPDNS_RECORD_HTTPS
 }

@@ -116,7 +116,7 @@
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity
-            android:name=".ui.server.ServerMasterDnsActivity"
+            android:name=".ui.server.ServerTaptapDnsActivity"
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity

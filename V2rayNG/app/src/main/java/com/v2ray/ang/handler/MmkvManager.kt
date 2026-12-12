@@ -12,6 +12,7 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
@@ -281,7 +282,15 @@ object MmkvManager {
         if (json.isNullOrBlank()) {
             return null
         }
-        return JsonUtil.fromJsonSafe(json, ProfileItem::class.java)
+        val profile = JsonUtil.fromJsonSafe(json, ProfileItem::class.java)
+        // A profile stored by a MasterDnsVPN-era build migrates
+        // to TaptapDNS here: same fields, but legacy tuning keys
+        // are stripped (an old workers=6 would slow the new
+        // core). In-memory only; it persists on the next save.
+        if (profile != null && AppConfig.isLegacyTaptapDnsStoredJson(json)) {
+            profile.migrateLegacyTaptapDnsTuning()
+        }
+        return profile
     }
 
 

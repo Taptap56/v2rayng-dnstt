@@ -4,11 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.DNSTT_DEFAULT_RECORD_TYPE
-import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_METHOD
-import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RECORD_TYPE
-import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RESOLVERS
+import com.v2ray.ang.AppConfig.TAPTAPDNS_DEFAULT_METHOD
+import com.v2ray.ang.AppConfig.TAPTAPDNS_DEFAULT_RECORD_TYPE
+import com.v2ray.ang.AppConfig.TAPTAPDNS_DEFAULT_RESOLVERS
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_INTERVAL
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_PORT
 import com.v2ray.ang.AppConfig.REALITY
@@ -16,8 +17,8 @@ import com.v2ray.ang.AppConfig.SSH_DEFAULT_SNI_VERSION
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_REMOTE_DNS
-import com.v2ray.ang.AppConfig.masterDnsMethodOrDefault
-import com.v2ray.ang.AppConfig.masterDnsRecordTypeOrDefault
+import com.v2ray.ang.AppConfig.taptapDnsMethodOrDefault
+import com.v2ray.ang.AppConfig.taptapDnsRecordTypeOrDefault
 import com.v2ray.ang.AppConfig.normalizeDnsttRecordType
 import com.v2ray.ang.AppConfig.sanitizeDnsttTuning
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -99,10 +100,10 @@ class ServerUiState(
     sshInsecure: Boolean = false,
     mdnsDomain: String = "",
     mdnsKey: String = "",
-    mdnsMethod: Int = MASTERDNS_DEFAULT_METHOD,
-    mdnsResolvers: String = MASTERDNS_DEFAULT_RESOLVERS,
+    mdnsMethod: Int = TAPTAPDNS_DEFAULT_METHOD,
+    mdnsResolvers: String = TAPTAPDNS_DEFAULT_RESOLVERS,
     mdnsRelay: String = "",
-    mdnsRecordType: Int = MASTERDNS_DEFAULT_RECORD_TYPE,
+    mdnsRecordType: Int = TAPTAPDNS_DEFAULT_RECORD_TYPE,
     mdnsTuning: String = "",
     mdnsBlockQuic: Boolean = true,
     isFetchingCert: Boolean = false
@@ -198,20 +199,20 @@ class ServerUiState(
         val isShadowsocks = configType == EConfigType.SHADOWSOCKS
         val isSocksOrHttp = configType == EConfigType.SOCKS || configType == EConfigType.HTTP
         val isSsh = configType == EConfigType.SSH
-        val isMasterDns = configType == EConfigType.MASTERDNS
+        val isTaptapDns = configType == EConfigType.TAPTAPDNS
         val isWireguard = configType == EConfigType.WIREGUARD
         val isHysteria2 = configType == EConfigType.HYSTERIA2
 
         return initialConfig.copy(
             configType = configType,
             remarks = remarks,
-            // MasterDnsVPN has no address/port fields of its own:
+            // TaptapDNS has no address/port fields of its own:
             // the tunnel domain is mirrored into server with port
             // 53 so the server list, description and duplicate
             // detection stay meaningful.
-            server = if (isMasterDns) mdnsDomain.trim() else address,
-            serverPort = if (isMasterDns) "53" else port,
-            password = if (isMasterDns) null else password,
+            server = if (isTaptapDns) mdnsDomain.trim() else address,
+            serverPort = if (isTaptapDns) "53" else port,
+            password = if (isTaptapDns) null else password,
             method = when {
                 isVmess || isShadowsocks -> method
                 isVless -> encryption
@@ -301,18 +302,18 @@ class ServerUiState(
             sshSni = if (isSsh) sshSni.nullIfBlank() else null,
             sshSniVersion = if (isSsh) sshSniVersion.ifBlank { SSH_DEFAULT_SNI_VERSION } else null,
             sshInsecure = if (isSsh) sshInsecure else null,
-            mdnsDomain = if (isMasterDns) mdnsDomain.trim().nullIfBlank() else null,
-            mdnsKey = if (isMasterDns) mdnsKey.trim().nullIfBlank() else null,
-            mdnsMethod = if (isMasterDns) masterDnsMethodOrDefault(mdnsMethod) else null,
-            mdnsResolvers = if (isMasterDns) mdnsResolvers.trim().nullIfBlank() else null,
-            mdnsRelay = if (isMasterDns) mdnsRelay.trim().nullIfBlank() else null,
-            mdnsRecordType = if (isMasterDns) {
-                masterDnsRecordTypeOrDefault(mdnsRecordType)
+            mdnsDomain = if (isTaptapDns) mdnsDomain.trim().nullIfBlank() else null,
+            mdnsKey = if (isTaptapDns) mdnsKey.trim().nullIfBlank() else null,
+            mdnsMethod = if (isTaptapDns) taptapDnsMethodOrDefault(mdnsMethod) else null,
+            mdnsResolvers = if (isTaptapDns) mdnsResolvers.trim().nullIfBlank() else null,
+            mdnsRelay = if (isTaptapDns) mdnsRelay.trim().nullIfBlank() else null,
+            mdnsRecordType = if (isTaptapDns) {
+                taptapDnsRecordTypeOrDefault(mdnsRecordType)
             } else {
                 null
             },
-            mdnsTuning = if (isMasterDns) mdnsTuning.trim().nullIfBlank() else null,
-            mdnsBlockQuic = if (isMasterDns) mdnsBlockQuic else null
+            mdnsTuning = if (isTaptapDns) mdnsTuning.trim().nullIfBlank() else null,
+            mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null
         )
     }
 
@@ -324,12 +325,12 @@ class ServerUiState(
                 configType = initialConfig.configType,
                 remarks = initialConfig.remarks,
                 address = initialConfig.server
-                    ?: if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    ?: if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                         initialConfig.mdnsDomain ?: ""
                     } else {
                         ""
                     },
-                port = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                port = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                     "53"
                 } else {
                     initialConfig.serverPort ?: DEFAULT_PORT.toString()
@@ -411,37 +412,37 @@ class ServerUiState(
                 sshSniVersion = initialConfig.sshSniVersion?.takeIf { it.isNotBlank() }
                     ?: SSH_DEFAULT_SNI_VERSION,
                 sshInsecure = initialConfig.sshInsecure == true,
-                // MasterDnsVPN fields only load for that type, so
+                // TaptapDNS fields only load for that type, so
                 // opening another protocol never materializes them;
                 // the domain falls back to the mirrored server.
-                mdnsDomain = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                mdnsDomain = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                     initialConfig.mdnsDomain ?: initialConfig.server ?: ""
                 } else {
                     ""
                 },
-                mdnsKey = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                mdnsKey = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                     initialConfig.mdnsKey ?: ""
                 } else {
                     ""
                 },
-                mdnsMethod = masterDnsMethodOrDefault(initialConfig.mdnsMethod),
-                mdnsResolvers = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                mdnsMethod = taptapDnsMethodOrDefault(initialConfig.mdnsMethod),
+                mdnsResolvers = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                     initialConfig.mdnsResolvers?.takeIf { it.isNotBlank() }
-                        ?: MASTERDNS_DEFAULT_RESOLVERS
+                        ?: TAPTAPDNS_DEFAULT_RESOLVERS
                 } else {
-                    MASTERDNS_DEFAULT_RESOLVERS
+                    TAPTAPDNS_DEFAULT_RESOLVERS
                 },
-                mdnsRelay = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                mdnsRelay = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                     initialConfig.mdnsRelay ?: ""
                 } else {
                     ""
                 },
                 // Pre-fix24 entries have no record type stored:
                 // they open (and save) as the HTTPS/1FT2 default.
-                mdnsRecordType = masterDnsRecordTypeOrDefault(
+                mdnsRecordType = taptapDnsRecordTypeOrDefault(
                     initialConfig.mdnsRecordType
                 ),
-                mdnsTuning = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                mdnsTuning = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
                     initialConfig.mdnsTuning ?: ""
                 } else {
                     ""
@@ -449,8 +450,8 @@ class ServerUiState(
                 // Null (pre-fix26 entry) opens as ON; only an
                 // explicit opt-out shows off. Other types keep
                 // the default and never materialize the field.
-                mdnsBlockQuic = if (initialConfig.configType == EConfigType.MASTERDNS) {
-                    initialConfig.isMasterDnsBlockQuic()
+                mdnsBlockQuic = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
+                    initialConfig.isTaptapDnsBlockQuic()
                 } else {
                     true
                 }
@@ -464,6 +465,11 @@ class ServerUiState(
             save = { JsonUtil.toJson(it.toProfileItem(ProfileItem.create(it.configType))) },
             restore = { saved ->
                 JsonUtil.fromJsonSafe(saved, ProfileItem::class.java)?.let {
+                    // Saved state from a MasterDnsVPN-era build:
+                    // same legacy tuning migration as storage.
+                    if (AppConfig.isLegacyTaptapDnsStoredJson(saved)) {
+                        it.migrateLegacyTaptapDnsTuning()
+                    }
                     fromProfileItem(it)
                 }
             }

@@ -1,5 +1,6 @@
 package com.v2ray.ang.enums
 
+import com.google.gson.annotations.SerializedName
 import com.v2ray.ang.AppConfig
 
 enum class EConfigType(val value: Int, val protocolScheme: String) {
@@ -16,7 +17,15 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     HYSTERIA2(9, AppConfig.HYSTERIA2),
     HYSTERIA(900, AppConfig.HYSTERIA),
     HTTP(10, AppConfig.HTTP),
-    MASTERDNS(11, AppConfig.MASTERDNS_SCHEME),
+
+    // TaptapDNS replaces the MasterDnsVPN entry in place: same
+    // value 11 and same stored ProfileItem fields (mdns*), so
+    // existing entries migrate untouched. Profiles are stored
+    // as Gson JSON with the enum NAME, hence the alternate:
+    // "MASTERDNS" (written by older builds) still reads as this
+    // entry, while new saves write "TAPTAPDNS".
+    @SerializedName(value = "TAPTAPDNS", alternate = ["MASTERDNS"])
+    TAPTAPDNS(11, AppConfig.TAPTAPDNS_SCHEME),
     POLICYGROUP(101, AppConfig.CUSTOM),
     PROXYCHAIN(102, AppConfig.CUSTOM);
 

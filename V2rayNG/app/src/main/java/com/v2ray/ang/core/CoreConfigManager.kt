@@ -205,7 +205,7 @@ object CoreConfigManager {
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
         configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
 
-        // MasterDnsVPN only: block QUIC (UDP/443) ahead of every
+        // TaptapDNS only: block QUIC (UDP/443) ahead of every
         // user rule (fix26, on unless the entry opted out).
         // QUIC through the UDP relay hits head-of-line blocking
         // on the slow pull-based tunnel and stalls (YouTube
@@ -213,8 +213,8 @@ object CoreConfigManager {
         // TCP, which the tunnel carries far better. Other entry
         // types get no extra rule, byte-identical to before.
         val primaryProfile = primaryResolvedOutbound.profile
-        if (primaryProfile.configType == EConfigType.MASTERDNS &&
-            primaryProfile.isMasterDnsBlockQuic()
+        if (primaryProfile.configType == EConfigType.TAPTAPDNS &&
+            primaryProfile.isTaptapDnsBlockQuic()
         ) {
             v2rayConfig.routing.rules.add(
                 0,
