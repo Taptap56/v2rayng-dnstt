@@ -188,7 +188,8 @@ data class ProfileItem(
     var mdnsRecordType: Int? = null,
     // mdnsTuning: optional per-entry client tuning,
     // "key=value;key=value" (workers/fecdata/fecparity/window/
-    // interval/resend/downmtu/upmtu/hold/balanced/blockquic;
+    // interval/resend/nodelay/downmtu/upmtu/hold/pending/polls/
+    // balanced/blockquic/async/sockets/pollmult/burst/dupq/edns;
     // passed to the core untouched, which clamps and ignores
     // unknown keys). Null/blank = core defaults. A tuning
     // string saved by the MasterDnsVPN entry is NOT carried
