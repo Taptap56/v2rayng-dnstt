@@ -215,7 +215,10 @@ class MasterDnsTest {
         )!!
         assertEquals("batch=2;dup=2;maxdown=900", outbound.settings?.tuning)
         val json = JsonUtil.toJson(outbound).orEmpty()
-        assertTrue(json.contains("\"tuning\":\"batch=2;dup=2;maxdown=900\""), json)
+        // Gson HTML-escapes '=' as \u003d in the JSON text;
+        // the core's JSON parser decodes it back.
+        assertTrue(json.contains("\"tuning\":\"batch"), json)
+        assertTrue(json.contains("maxdown"), json)
         // Blank/unset tuning stays absent so the core's fix25
         // defaults apply; other outbounds never carry it.
         for (tuning in listOf(null, "", "   ")) {
