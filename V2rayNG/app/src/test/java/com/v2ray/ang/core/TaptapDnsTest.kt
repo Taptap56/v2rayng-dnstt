@@ -223,7 +223,7 @@ class TaptapDnsTest {
     @Test
     fun taptapDnsTuningPassedThroughWhenSet() {
         val outbound = CoreOutboundBuilder.toOutboundTaptapDns(
-            taptapDnsProfile(tuning =  workers=6;fecparity=4;window=4096 ")
+            taptapDnsProfile(tuning = "workers=6;fecparity=4;window=4096 ")
         )!!
         assertEquals("workers=6;fecparity=4;window=4096", outbound.settings?.tuning)
         val json = JsonUtil.toJson(outbound).orEmpty()
