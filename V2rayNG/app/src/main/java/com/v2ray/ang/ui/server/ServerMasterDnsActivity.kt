@@ -9,6 +9,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.compose.FormDropdownField
 import com.v2ray.ang.ui.compose.FormTextField
+import com.v2ray.ang.ui.compose.SettingsSwitchItem
 
 /**
  * MasterDnsVPN server editor. The entry is a first-class Xray
@@ -112,6 +113,15 @@ class ServerMasterDnsActivity : BaseServerActivity() {
                 value = uiState.mdnsTuning,
                 onValueChange = { uiState.mdnsTuning = it },
                 placeholder = stringResource(R.string.server_hint_masterdns_tuning)
+            )
+            // QUIC (UDP/443) over the UDP relay stalls on this
+            // tunnel; blocking it forces TCP fallback (fix26).
+            // On by default, including pre-fix26 entries.
+            SettingsSwitchItem(
+                title = stringResource(R.string.server_lab_masterdns_block_quic),
+                summary = stringResource(R.string.server_desc_masterdns_block_quic),
+                checked = uiState.mdnsBlockQuic,
+                onCheckedChange = { uiState.mdnsBlockQuic = it }
             )
         }
     }

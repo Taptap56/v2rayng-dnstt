@@ -185,12 +185,19 @@ data class ProfileItem(
     var mdnsRecordType: Int? = null,
     // mdnsTuning: optional per-entry client tuning (fix25),
     // "key=value;key=value" (batch/dup/setupdup/maxdown/
-    // mindown/maxup/workers/ping/nackgap/rto/strategy/
-    // microburst; the core clamps and ignores unknown keys).
+    // mindown/maxup/workers/ping/nackgap/nackdelay/nackrep/
+    // rto/strategy/microburst; the core clamps and ignores
+    // unknown keys).
     // Null/blank = fix25 download defaults (batch=1, dup=1,
     // setupdup=2, maxdown=1200). Absent in older configs,
     // which Gson reads as null.
     var mdnsTuning: String? = null,
+    // mdnsBlockQuic: block UDP/443 (QUIC) for this entry
+    // (fix26). Null in older entries and means ON (opt-out):
+    // QUIC over the UDP relay suffers head-of-line blocking,
+    // so apps like YouTube fall back to TCP, which the tunnel
+    // pulls far better. Only an explicit false disables it.
+    var mdnsBlockQuic: Boolean? = null,
 ) {
 
     /** True when this is a MasterDnsVPN entry with the domain and
@@ -202,6 +209,11 @@ data class ProfileItem(
             (mdnsMethod == null || mdnsMethod in 1..5) &&
             (mdnsRecordType == null ||
                 mdnsRecordType == 16 || mdnsRecordType == 64 || mdnsRecordType == 65)
+
+    /** True when QUIC (UDP/443) should be blocked for this
+     * MasterDnsVPN entry: on unless explicitly turned off, so
+     * entries saved before the toggle existed are covered. */
+    fun isMasterDnsBlockQuic(): Boolean = mdnsBlockQuic != false
 
     /** True when DNSTT is enabled and has the NS domain and server public key it needs. */
     fun isDnsttEnabled(): Boolean =

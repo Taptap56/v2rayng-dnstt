@@ -3,6 +3,8 @@ package com.v2ray.ang.ui.server
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
@@ -19,6 +21,7 @@ class ServerUiStateMasterDnsTest {
         mdnsResolvers = "1.1.1.1,1.0.0.1",
         mdnsRecordType = 16,
         mdnsTuning = "batch=2;dup=2",
+        mdnsBlockQuic = false,
     )
 
     @Test
@@ -31,6 +34,7 @@ class ServerUiStateMasterDnsTest {
         assertEquals("1.1.1.1,1.0.0.1", state.mdnsResolvers)
         assertEquals(16, state.mdnsRecordType)
         assertEquals("batch=2;dup=2", state.mdnsTuning)
+        assertFalse(state.mdnsBlockQuic)
         assertEquals("53", state.port)
 
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
@@ -44,6 +48,7 @@ class ServerUiStateMasterDnsTest {
         assertEquals("1.1.1.1,1.0.0.1", restored.mdnsResolvers)
         assertEquals(16, restored.mdnsRecordType)
         assertEquals("batch=2;dup=2", restored.mdnsTuning)
+        assertEquals(false, restored.mdnsBlockQuic)
         assertNull(restored.password)
     }
 
@@ -61,6 +66,8 @@ class ServerUiStateMasterDnsTest {
         assertEquals(65, state.mdnsRecordType)
         // Tuning starts blank (core defaults).
         assertEquals("", state.mdnsTuning)
+        // QUIC block defaults on for new entries.
+        assertTrue(state.mdnsBlockQuic)
         assertEquals("53", state.port)
     }
 
@@ -82,6 +89,7 @@ class ServerUiStateMasterDnsTest {
         assertNull(restored.mdnsResolvers)
         assertNull(restored.mdnsRecordType)
         assertNull(restored.mdnsTuning)
+        assertNull(restored.mdnsBlockQuic)
     }
 
     @Test
@@ -108,5 +116,42 @@ class ServerUiStateMasterDnsTest {
         assertNull(restored.mdnsResolvers)
         // Blank tuning stays null; the core defaults apply.
         assertNull(restored.mdnsTuning)
+    }
+
+    @Test
+    fun blockQuicPredicateDefaultsOnUnlessOptedOut() {
+        val profile = masterDnsProfile()
+        // Pre-fix26 entries have no value stored: block is on.
+        profile.mdnsBlockQuic = null
+        assertTrue(profile.isMasterDnsBlockQuic())
+        profile.mdnsBlockQuic = true
+        assertTrue(profile.isMasterDnsBlockQuic())
+        profile.mdnsBlockQuic = false
+        assertFalse(profile.isMasterDnsBlockQuic())
+    }
+
+    @Test
+    fun legacyEntryWithoutBlockQuicOpensOnAndRoundTrips() {
+        val legacy = masterDnsProfile().apply { mdnsBlockQuic = null }
+        val state = ServerUiState.fromProfileItem(legacy)
+        assertTrue(state.mdnsBlockQuic)
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        assertEquals(true, restored.mdnsBlockQuic)
+        assertTrue(restored.isMasterDnsBlockQuic())
+    }
+
+    @Test
+    fun blockQuicToggleRoundTripsBothWays() {
+        val state = ServerUiState.fromProfileItem(masterDnsProfile())
+        assertFalse(state.mdnsBlockQuic)
+        state.mdnsBlockQuic = true
+        val on = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        assertEquals(true, on.mdnsBlockQuic)
+        val reopened = ServerUiState.fromProfileItem(on)
+        assertTrue(reopened.mdnsBlockQuic)
+        reopened.mdnsBlockQuic = false
+        val off = reopened.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        assertEquals(false, off.mdnsBlockQuic)
+        assertFalse(ServerUiState.fromProfileItem(off).mdnsBlockQuic)
     }
 }

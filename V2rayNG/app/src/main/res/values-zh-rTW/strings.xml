@@ -124,6 +124,8 @@
     <string name="server_lab_masterdns_method">Encryption method</string>
     <string name="server_lab_masterdns_resolvers">DNS resolvers</string>
     <string name="server_hint_masterdns_resolvers">1.1.1.1,1.0.0.1,8.8.8.8</string>
+    <string name="server_lab_masterdns_block_quic">Block QUIC (UDP/443)</string>
+    <string name="server_desc_masterdns_block_quic">Force apps like YouTube to TCP; QUIC over the UDP relay stalls on this tunnel</string>
     <string name="server_lab_address3">伺服器位址</string>
     <string name="server_lab_port3">伺服器埠</string>
     <string name="server_lab_id3">密碼</string>

@@ -128,7 +128,9 @@
     <string name="server_lab_masterdns_relay">UDP relay (optional)</string>
     <string name="server_hint_masterdns_relay">empty = auto (server IP:7301)</string>
     <string name="server_lab_masterdns_tuning">Tuning (optional)</string>
-    <string name="server_hint_masterdns_tuning">empty = default; e.g. batch=1;dup=1;maxdown=1200</string>
+    <string name="server_hint_masterdns_tuning">empty = default; e.g. batch=1;dup=1;maxdown=1200;nackdelay=0.03;nackrep=0.4</string>
+    <string name="server_lab_masterdns_block_quic">Block QUIC (UDP/443)</string>
+    <string name="server_desc_masterdns_block_quic">Force apps like YouTube to TCP; QUIC over the UDP relay stalls on this tunnel</string>
     <string name="server_lab_address3">address</string>
     <string name="server_lab_port3">port</string>
     <string name="server_lab_id3">password</string>

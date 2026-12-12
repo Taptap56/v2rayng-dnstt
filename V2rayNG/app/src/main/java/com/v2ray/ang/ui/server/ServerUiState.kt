@@ -104,6 +104,7 @@ class ServerUiState(
     mdnsRelay: String = "",
     mdnsRecordType: Int = MASTERDNS_DEFAULT_RECORD_TYPE,
     mdnsTuning: String = "",
+    mdnsBlockQuic: Boolean = true,
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -183,6 +184,7 @@ class ServerUiState(
     var mdnsRelay by mutableStateOf(mdnsRelay)
     var mdnsRecordType by mutableStateOf(mdnsRecordType)
     var mdnsTuning by mutableStateOf(mdnsTuning)
+    var mdnsBlockQuic by mutableStateOf(mdnsBlockQuic)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -309,7 +311,8 @@ class ServerUiState(
             } else {
                 null
             },
-            mdnsTuning = if (isMasterDns) mdnsTuning.trim().nullIfBlank() else null
+            mdnsTuning = if (isMasterDns) mdnsTuning.trim().nullIfBlank() else null,
+            mdnsBlockQuic = if (isMasterDns) mdnsBlockQuic else null
         )
     }
 
@@ -442,6 +445,14 @@ class ServerUiState(
                     initialConfig.mdnsTuning ?: ""
                 } else {
                     ""
+                },
+                // Null (pre-fix26 entry) opens as ON; only an
+                // explicit opt-out shows off. Other types keep
+                // the default and never materialize the field.
+                mdnsBlockQuic = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    initialConfig.isMasterDnsBlockQuic()
+                } else {
+                    true
                 }
             )
 
