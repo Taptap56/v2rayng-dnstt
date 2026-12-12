@@ -109,10 +109,7 @@ jobs:
         # so grep the package names from the proto descriptors instead.)
         unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.ssh"
         unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.dnstt"
-        # Transitional: accepts the old masterdns package until the
-        # AndroidLibXrayLite submodule is bumped to the TaptapDNS
-        # core; tighten to taptapdns only at that bump.
-        unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -E "xray\.proxy\.(taptapdns|masterdns)"
+        unzip -p "$AAR" jni/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.taptapdns"
 
     - name: Setup Java
       uses: actions/setup-java@v6.1.0
@@ -182,7 +179,7 @@ jobs:
         # inside libgojni.so (native DNSTT, no bundled binary).
         unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.ssh"
         unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.dnstt"
-        unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -E "xray\.proxy\.(taptapdns|masterdns)"
+        unzip -p "$APK" lib/arm64-v8a/libgojni.so | strings | grep -F "xray.proxy.taptapdns"
         # The dnstt-client binary must be GONE: DNSTT is fully native now.
         if unzip -l "$APK" | grep -q "assets/dnstt-client"; then
           echo "ERROR: assets/dnstt-client is still in the APK" >&2
