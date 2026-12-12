@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.DNSTT_DEFAULT_RECORD_TYPE
 import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_METHOD
+import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RECORD_TYPE
 import com.v2ray.ang.AppConfig.MASTERDNS_DEFAULT_RESOLVERS
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_INTERVAL
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_PORT
@@ -16,6 +17,7 @@ import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_REMOTE_DNS
 import com.v2ray.ang.AppConfig.masterDnsMethodOrDefault
+import com.v2ray.ang.AppConfig.masterDnsRecordTypeOrDefault
 import com.v2ray.ang.AppConfig.normalizeDnsttRecordType
 import com.v2ray.ang.AppConfig.sanitizeDnsttTuning
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -100,6 +102,7 @@ class ServerUiState(
     mdnsMethod: Int = MASTERDNS_DEFAULT_METHOD,
     mdnsResolvers: String = MASTERDNS_DEFAULT_RESOLVERS,
     mdnsRelay: String = "",
+    mdnsRecordType: Int = MASTERDNS_DEFAULT_RECORD_TYPE,
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -177,6 +180,7 @@ class ServerUiState(
     var mdnsMethod by mutableStateOf(mdnsMethod)
     var mdnsResolvers by mutableStateOf(mdnsResolvers)
     var mdnsRelay by mutableStateOf(mdnsRelay)
+    var mdnsRecordType by mutableStateOf(mdnsRecordType)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -297,7 +301,12 @@ class ServerUiState(
             mdnsKey = if (isMasterDns) mdnsKey.trim().nullIfBlank() else null,
             mdnsMethod = if (isMasterDns) masterDnsMethodOrDefault(mdnsMethod) else null,
             mdnsResolvers = if (isMasterDns) mdnsResolvers.trim().nullIfBlank() else null,
-            mdnsRelay = if (isMasterDns) mdnsRelay.trim().nullIfBlank() else null
+            mdnsRelay = if (isMasterDns) mdnsRelay.trim().nullIfBlank() else null,
+            mdnsRecordType = if (isMasterDns) {
+                masterDnsRecordTypeOrDefault(mdnsRecordType)
+            } else {
+                null
+            }
         )
     }
 
@@ -420,7 +429,12 @@ class ServerUiState(
                     initialConfig.mdnsRelay ?: ""
                 } else {
                     ""
-                }
+                },
+                // Pre-fix24 entries have no record type stored:
+                // they open (and save) as the HTTPS/1FT2 default.
+                mdnsRecordType = masterDnsRecordTypeOrDefault(
+                    initialConfig.mdnsRecordType
+                )
             )
 
         fun from(

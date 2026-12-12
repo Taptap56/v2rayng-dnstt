@@ -24,6 +24,7 @@ class MasterDnsTest {
         method: Int? = 2,
         resolvers: String? = "1.1.1.1,1.0.0.1",
         relay: String? = null,
+        recordType: Int? = null,
     ) = ProfileItem(
         configType = EConfigType.MASTERDNS,
         server = domain,
@@ -33,6 +34,7 @@ class MasterDnsTest {
         mdnsMethod = method,
         mdnsResolvers = resolvers,
         mdnsRelay = relay,
+        mdnsRecordType = recordType,
     )
 
     @Test
@@ -41,6 +43,11 @@ class MasterDnsTest {
         assertTrue(masterDnsProfile(method = null).isMasterDnsValid())
         assertTrue(masterDnsProfile(method = 1).isMasterDnsValid())
         assertTrue(masterDnsProfile(method = 5).isMasterDnsValid())
+        // Record type: null (pre-fix24) and 16/64/65 are valid.
+        assertTrue(masterDnsProfile(recordType = null).isMasterDnsValid())
+        assertTrue(masterDnsProfile(recordType = 16).isMasterDnsValid())
+        assertTrue(masterDnsProfile(recordType = 64).isMasterDnsValid())
+        assertTrue(masterDnsProfile(recordType = 65).isMasterDnsValid())
     }
 
     @Test
@@ -51,6 +58,8 @@ class MasterDnsTest {
         assertFalse(masterDnsProfile(key = "").isMasterDnsValid())
         assertFalse(masterDnsProfile(method = 0).isMasterDnsValid())
         assertFalse(masterDnsProfile(method = 6).isMasterDnsValid())
+        assertFalse(masterDnsProfile(recordType = 1).isMasterDnsValid())
+        assertFalse(masterDnsProfile(recordType = 0).isMasterDnsValid())
         assertFalse(masterDnsProfile().copy(configType = EConfigType.VMESS).isMasterDnsValid())
     }
 
@@ -61,6 +70,7 @@ class MasterDnsTest {
         assertNull(profile.mdnsKey)
         assertNull(profile.mdnsMethod)
         assertNull(profile.mdnsResolvers)
+        assertNull(profile.mdnsRecordType)
         assertFalse(profile.isMasterDnsValid())
     }
 
@@ -82,6 +92,44 @@ class MasterDnsTest {
         assertTrue(json.contains("\"domain\":\"mdns.example.com\""), json)
         assertTrue(json.contains("\"method\":2"), json)
         assertTrue(json.contains("\"resolvers\":[\"1.1.1.1\",\"1.0.0.1\"]"), json)
+        // fix24: no record type stored -> HTTPS/1FT2 (65) is
+        // sent explicitly under the core's snake_case key.
+        assertEquals(65, outbound.settings?.recordType)
+        assertTrue(json.contains("\"record_type\":65"), json)
+    }
+
+    @Test
+    fun masterDnsRecordTypeValuesAndDefaults() {
+        assertEquals(16, AppConfig.MASTERDNS_RECORD_TXT)
+        assertEquals(64, AppConfig.MASTERDNS_RECORD_SVCB)
+        assertEquals(65, AppConfig.MASTERDNS_RECORD_HTTPS)
+        assertEquals(65, AppConfig.MASTERDNS_DEFAULT_RECORD_TYPE)
+        for (recordType in listOf(16, 64, 65)) {
+            val outbound = CoreOutboundBuilder.toOutboundMasterDns(
+                masterDnsProfile(recordType = recordType)
+            )!!
+            assertEquals(recordType, outbound.settings?.recordType)
+            val json = JsonUtil.toJson(outbound).orEmpty()
+            assertTrue(json.contains("\"record_type\":$recordType"), json)
+        }
+        // Unset/invalid (incl. pre-fix24 entries) -> 65, never
+        // the core-rejected values.
+        for (recordType in listOf(null, 0, 1, 63, -1)) {
+            val outbound = CoreOutboundBuilder.toOutboundMasterDns(
+                masterDnsProfile(recordType = recordType)
+            )!!
+            assertEquals(65, outbound.settings?.recordType)
+        }
+    }
+
+    @Test
+    fun recordTypeAbsentFromOtherOutbounds() {
+        // Only the masterdns builder sets recordType; Gson omits
+        // the null, so it never leaks into other outbounds.
+        val outbound = CoreOutboundBuilder.createInitOutbound(EConfigType.VMESS)!!
+        assertNull(outbound.settings?.recordType)
+        val json = JsonUtil.toJson(outbound).orEmpty()
+        assertFalse(json.contains("record_type"), json)
     }
 
     @Test

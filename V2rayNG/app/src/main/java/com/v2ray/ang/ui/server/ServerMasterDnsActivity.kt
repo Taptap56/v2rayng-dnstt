@@ -81,6 +81,16 @@ class ServerMasterDnsActivity : BaseServerActivity() {
                 listOf("ChaCha20", "AES-128-GCM", "AES-192-GCM", "AES-256-GCM", "XOR"),
                 { uiState.mdnsMethod = masterDnsMethodValue(it) }
             )
+            // Record type labels are protocol names, not
+            // localized (same as the method dropdown above).
+            // TXT is filtered by some operators, so HTTPS
+            // (1FT2) is the default.
+            FormDropdownField(
+                stringResource(R.string.server_lab_masterdns_record_type),
+                masterDnsRecordTypeLabel(uiState.mdnsRecordType),
+                listOf("1FT2 (HTTPS)", "1F (SVCB)", "TXT"),
+                { uiState.mdnsRecordType = masterDnsRecordTypeValue(it) }
+            )
             FormTextField(
                 label = stringResource(R.string.server_lab_masterdns_relay),
                 value = uiState.mdnsRelay,
@@ -113,4 +123,18 @@ private fun masterDnsMethodValue(label: String): Int = when (label) {
     "AES-192-GCM" -> AppConfig.MASTERDNS_METHOD_AES192_GCM
     "AES-256-GCM" -> AppConfig.MASTERDNS_METHOD_AES256_GCM
     else -> AppConfig.MASTERDNS_METHOD_CHACHA20
+}
+
+/** Query record type -> dropdown label (default HTTPS/1FT2). */
+private fun masterDnsRecordTypeLabel(recordType: Int): String = when (recordType) {
+    AppConfig.MASTERDNS_RECORD_SVCB -> "1F (SVCB)"
+    AppConfig.MASTERDNS_RECORD_TXT -> "TXT"
+    else -> "1FT2 (HTTPS)"
+}
+
+/** Dropdown label -> query record type (default HTTPS/1FT2). */
+private fun masterDnsRecordTypeValue(label: String): Int = when (label) {
+    "1F (SVCB)" -> AppConfig.MASTERDNS_RECORD_SVCB
+    "TXT" -> AppConfig.MASTERDNS_RECORD_TXT
+    else -> AppConfig.MASTERDNS_RECORD_HTTPS
 }

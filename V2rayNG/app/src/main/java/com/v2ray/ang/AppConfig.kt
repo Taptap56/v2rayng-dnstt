@@ -99,7 +99,8 @@ object AppConfig {
     /** MasterDnsVPN (native "masterdns" outbound in the forked
      * core): a DNS tunnel to the entry's own domain, keyed by the
      * entry's encryption key. The settings contract with the core
-     * is {"domain","key","method","resolvers"}; method values are
+     * is {"domain","key","method","resolvers","relay",
+     * "record_type"}; method values are
      * MasterDnsVPN's DATA_ENCRYPTION_METHOD ids (internal/security
      * EncryptionMethodName): 1=XOR, 2=ChaCha20, 3=AES-128-GCM,
      * 4=AES-192-GCM, 5=AES-256-GCM. Method 0 (NONE) is not
@@ -123,6 +124,27 @@ object AppConfig {
     fun masterDnsMethodOrDefault(v: Int?): Int =
         v?.takeIf { it in MASTERDNS_METHOD_XOR..MASTERDNS_METHOD_AES256_GCM }
             ?: MASTERDNS_DEFAULT_METHOD
+
+    // fix24: tunnel query record type. TXT (16, the upstream
+    // MasterDnsVPN transport) is filtered by some operators, so
+    // the default is HTTPS (65, "1FT2" like DNSTT); SVCB (64,
+    // "1F") is the other DNSTT-style option. The core maps
+    // 0/65 -> HTTPS, 64 -> SVCB, 16 -> TXT and rejects the rest.
+    const val MASTERDNS_RECORD_TXT = 16
+    const val MASTERDNS_RECORD_SVCB = 64
+    const val MASTERDNS_RECORD_HTTPS = 65
+    const val MASTERDNS_DEFAULT_RECORD_TYPE = MASTERDNS_RECORD_HTTPS
+
+    /** A stored/imported record type outside {16, 64, 65}
+     * (including null from pre-fix24 entries) becomes the HTTPS
+     * (1FT2) default instead of reaching the core, so old
+     * entries switch off TXT without being edited. */
+    fun masterDnsRecordTypeOrDefault(v: Int?): Int =
+        v?.takeIf {
+            it == MASTERDNS_RECORD_TXT ||
+                it == MASTERDNS_RECORD_SVCB ||
+                it == MASTERDNS_RECORD_HTTPS
+        } ?: MASTERDNS_DEFAULT_RECORD_TYPE
 
     /** Broadcast actions. */
     const val BROADCAST_ACTION_SERVICE = "$ANG_PACKAGE.action.service"

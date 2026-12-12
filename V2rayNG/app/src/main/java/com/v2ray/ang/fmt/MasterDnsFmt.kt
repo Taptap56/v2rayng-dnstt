@@ -14,10 +14,13 @@ object MasterDnsFmt : FmtBase() {
 
     /**
      * Parses a MasterDnsVPN URL into a ProfileItem:
-     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7#remarks
+     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7&rtype=65#remarks
      * method is the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20,
      * 3/4/5=AES-128/192/256-GCM; missing or out of range becomes
-     * the ChaCha20 default). "resolvers" is accepted as an alias
+     * the ChaCha20 default). rtype is the tunnel query record
+     * type (65=HTTPS/1FT2 default, 64=SVCB/1F, 16=TXT; missing
+     * or invalid becomes 65, so pre-fix24 links switch off TXT).
+     * "resolvers" is accepted as an alias
      * of "resolver". The domain is mirrored into server with port
      * 53, like the editor saves it.
      *
@@ -42,6 +45,7 @@ object MasterDnsFmt : FmtBase() {
         config.serverPort = "53"
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).let { it.ifEmpty { "none" } }
         config.mdnsMethod = AppConfig.MASTERDNS_DEFAULT_METHOD
+        config.mdnsRecordType = AppConfig.MASTERDNS_DEFAULT_RECORD_TYPE
 
         if (!uri.rawQuery.isNullOrEmpty()) {
             val queryParam = parseQuery(uri.rawQuery)
@@ -57,6 +61,9 @@ object MasterDnsFmt : FmtBase() {
                 .orEmpty()
             config.mdnsResolvers = resolvers.joinToString(",").nullIfBlank()
             config.mdnsRelay = queryParam["relay"]?.trim()?.nullIfBlank()
+            config.mdnsRecordType = AppConfig.masterDnsRecordTypeOrDefault(
+                queryParam["rtype"]?.trim()?.toIntOrNull()
+            )
         }
 
         return config
@@ -91,6 +98,13 @@ object MasterDnsFmt : FmtBase() {
             config.mdnsRelay?.trim()?.nullIfBlank()?.let {
                 add("relay=" + Utils.encodeURIComponent(it))
             }
+            // Always written (like method), so a shared link
+            // never silently changes transport on import.
+            add(
+                "rtype=" + AppConfig.masterDnsRecordTypeOrDefault(
+                    config.mdnsRecordType
+                )
+            )
         }.joinToString("&")
 
         return "${HttpUtil.toIdnDomain(domain)}?$query#${Utils.encodeURIComponent(config.remarks)}"

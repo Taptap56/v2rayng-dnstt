@@ -18,6 +18,7 @@ class MasterDnsFmtTest {
         mdnsKey = "0123456789abcdef0123456789abcdef",
         mdnsMethod = 2,
         mdnsResolvers = "1.1.1.1,1.0.0.1",
+        mdnsRecordType = 64,
     )
 
     @Test
@@ -34,6 +35,8 @@ class MasterDnsFmtTest {
         assertEquals("0123456789abcdef0123456789abcdef", parsed?.mdnsKey)
         assertEquals(2, parsed?.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", parsed?.mdnsResolvers)
+        // No rtype in the link -> HTTPS/1FT2 default.
+        assertEquals(65, parsed?.mdnsRecordType)
         assertEquals("My MasterDns", parsed?.remarks)
         assertTrue(parsed!!.isMasterDnsValid())
     }
@@ -45,6 +48,7 @@ class MasterDnsFmtTest {
         // The resolver comma stays a literal comma in the link.
         assertTrue(uri.contains("resolver=1.1.1.1,1.0.0.1"), uri)
         assertTrue(uri.contains("method=2"), uri)
+        assertTrue(uri.contains("rtype=64"), uri)
 
         val parsed = MasterDnsFmt.parse(uri)
         assertEquals(EConfigType.MASTERDNS, parsed?.configType)
@@ -52,7 +56,23 @@ class MasterDnsFmtTest {
         assertEquals("0123456789abcdef0123456789abcdef", parsed?.mdnsKey)
         assertEquals(2, parsed?.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", parsed?.mdnsResolvers)
+        assertEquals(64, parsed?.mdnsRecordType)
         assertEquals("My MasterDns", parsed?.remarks)
+    }
+
+    @Test
+    fun parseRecordTypeValuesAndDefaults() {
+        for ((rtype, expected) in listOf(
+            "65" to 65, "64" to 64, "16" to 16,
+            "0" to 65, "1" to 65, "abc" to 65,
+        )) {
+            val parsed = MasterDnsFmt.parse(
+                "masterdns://mdns.example.com?key=abc&rtype=$rtype#Plain"
+            )
+            assertEquals(expected, parsed?.mdnsRecordType, "rtype=$rtype")
+        }
+        val noQuery = MasterDnsFmt.parse("masterdns://mdns.example.com#Plain")
+        assertEquals(65, noQuery?.mdnsRecordType)
     }
 
     @Test
@@ -107,8 +127,11 @@ class MasterDnsFmtTest {
             mdnsMethod = null
             mdnsResolvers = null
         }
+        profile.mdnsRecordType = null
         val uri = MasterDnsFmt.toUri(profile)
         assertTrue(uri.contains("method=2"), uri)
         assertTrue(uri.contains("resolver=1.1.1.1"), uri)
+        // Unset record type shares as the 65 default.
+        assertTrue(uri.contains("rtype=65"), uri)
     }
 }

@@ -178,6 +178,11 @@ data class ProfileItem(
     // ("ip" or "ip:port", fix23). Empty = core derives it from
     // the domain delegation (ns1.<parent> glue).
     var mdnsRelay: String? = null,
+    // mdnsRecordType: tunnel query record type (fix24):
+    // 65=HTTPS/1FT2 (default), 64=SVCB/1F, 16=TXT. Null in
+    // pre-fix24 entries, which Gson reads as null and the
+    // outbound builder maps to the 65 default.
+    var mdnsRecordType: Int? = null,
 ) {
 
     /** True when this is a MasterDnsVPN entry with the domain and
@@ -186,7 +191,9 @@ data class ProfileItem(
         configType == EConfigType.MASTERDNS &&
             !mdnsDomain.isNullOrBlank() &&
             !mdnsKey.isNullOrBlank() &&
-            (mdnsMethod == null || mdnsMethod in 1..5)
+            (mdnsMethod == null || mdnsMethod in 1..5) &&
+            (mdnsRecordType == null ||
+                mdnsRecordType == 16 || mdnsRecordType == 64 || mdnsRecordType == 65)
 
     /** True when DNSTT is enabled and has the NS domain and server public key it needs. */
     fun isDnsttEnabled(): Boolean =

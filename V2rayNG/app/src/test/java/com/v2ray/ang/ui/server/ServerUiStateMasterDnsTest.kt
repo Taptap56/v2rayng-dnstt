@@ -17,6 +17,7 @@ class ServerUiStateMasterDnsTest {
         mdnsKey = "0123456789abcdef0123456789abcdef",
         mdnsMethod = 3,
         mdnsResolvers = "1.1.1.1,1.0.0.1",
+        mdnsRecordType = 16,
     )
 
     @Test
@@ -27,6 +28,7 @@ class ServerUiStateMasterDnsTest {
         assertEquals("0123456789abcdef0123456789abcdef", state.mdnsKey)
         assertEquals(3, state.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", state.mdnsResolvers)
+        assertEquals(16, state.mdnsRecordType)
         assertEquals("53", state.port)
 
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
@@ -38,6 +40,7 @@ class ServerUiStateMasterDnsTest {
         assertEquals("0123456789abcdef0123456789abcdef", restored.mdnsKey)
         assertEquals(3, restored.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", restored.mdnsResolvers)
+        assertEquals(16, restored.mdnsRecordType)
         assertNull(restored.password)
     }
 
@@ -51,6 +54,8 @@ class ServerUiStateMasterDnsTest {
         assertEquals(2, state.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1,8.8.8.8", state.mdnsResolvers)
         assertEquals("", state.mdnsRelay)
+        // New entries default to HTTPS/1FT2.
+        assertEquals(65, state.mdnsRecordType)
         assertEquals("53", state.port)
     }
 
@@ -70,6 +75,17 @@ class ServerUiStateMasterDnsTest {
         assertNull(restored.mdnsKey)
         assertNull(restored.mdnsMethod)
         assertNull(restored.mdnsResolvers)
+        assertNull(restored.mdnsRecordType)
+    }
+
+    @Test
+    fun legacyEntryWithoutRecordTypeOpensAndSavesAsHttps() {
+        // Pre-fix24 entry: mdnsRecordType absent (null).
+        val legacy = masterDnsProfile().apply { mdnsRecordType = null }
+        val state = ServerUiState.fromProfileItem(legacy)
+        assertEquals(65, state.mdnsRecordType)
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
+        assertEquals(65, restored.mdnsRecordType)
     }
 
     @Test

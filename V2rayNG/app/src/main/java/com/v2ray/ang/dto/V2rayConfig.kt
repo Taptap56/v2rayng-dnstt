@@ -100,6 +100,13 @@ data class V2rayConfig(
             var key: String? = null,
             var resolvers: List<String>? = null,
             var relay: String? = null,
+            /*MasterDnsVPN query record type (fix24): 65=HTTPS
+             * (1FT2, default), 64=SVCB (1F), 16=TXT. Only the
+             * masterdns builder sets it; null (every other
+             * outbound) is omitted by Gson, like relay. The core
+             * contract key is snake_case, hence SerializedName.*/
+            @SerializedName("record_type")
+            var recordType: Int? = null,
             /*SSH*/
             var username: String? = null,
             var privateKey: String? = null,
