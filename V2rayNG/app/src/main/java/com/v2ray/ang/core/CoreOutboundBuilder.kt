@@ -403,7 +403,7 @@ object CoreOutboundBuilder {
      * Builds the native MasterDnsVPN outbound (protocol
      * "masterdns" in the forked core). The settings contract is
      * {"domain","key","method","resolvers","relay",
-     * "record_type"}: method is
+     * "record_type", "tuning"}: method is
      * the DATA_ENCRYPTION_METHOD id as a JSON number (default
      * 2=ChaCha20), resolvers a list of resolver addresses,
      * record_type the tunnel query type (65=HTTPS/1FT2 default,
@@ -426,6 +426,10 @@ object CoreOutboundBuilder {
             settings.relay = profileItem.mdnsRelay?.trim().nullIfBlank()
             settings.recordType =
                 AppConfig.masterDnsRecordTypeOrDefault(profileItem.mdnsRecordType)
+            // fix25 tuning passes through untouched; the core
+            // parses, clamps and ignores unknown keys. Blank
+            // stays absent so the core defaults apply.
+            settings.tuning = profileItem.mdnsTuning?.trim().nullIfBlank()
         }
         outboundBean?.streamSettings = null
 

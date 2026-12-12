@@ -19,6 +19,7 @@ class MasterDnsFmtTest {
         mdnsMethod = 2,
         mdnsResolvers = "1.1.1.1,1.0.0.1",
         mdnsRecordType = 64,
+        mdnsTuning = "batch=2;dup=2;maxdown=900",
     )
 
     @Test
@@ -37,6 +38,8 @@ class MasterDnsFmtTest {
         assertEquals("1.1.1.1,1.0.0.1", parsed?.mdnsResolvers)
         // No rtype in the link -> HTTPS/1FT2 default.
         assertEquals(65, parsed?.mdnsRecordType)
+        // No tuning in the link -> null (core defaults).
+        assertNull(parsed?.mdnsTuning)
         assertEquals("My MasterDns", parsed?.remarks)
         assertTrue(parsed!!.isMasterDnsValid())
     }
@@ -49,6 +52,9 @@ class MasterDnsFmtTest {
         assertTrue(uri.contains("resolver=1.1.1.1,1.0.0.1"), uri)
         assertTrue(uri.contains("method=2"), uri)
         assertTrue(uri.contains("rtype=64"), uri)
+        // Tuning rides URL-encoded (';'/'=' must not split the
+        // query) and round-trips back to the raw string.
+        assertTrue(uri.contains("tuning=batch%3D2%3Bdup%3D2%3Bmaxdown%3D900"), uri)
 
         val parsed = MasterDnsFmt.parse(uri)
         assertEquals(EConfigType.MASTERDNS, parsed?.configType)
@@ -57,6 +63,7 @@ class MasterDnsFmtTest {
         assertEquals(2, parsed?.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", parsed?.mdnsResolvers)
         assertEquals(64, parsed?.mdnsRecordType)
+        assertEquals("batch=2;dup=2;maxdown=900", parsed?.mdnsTuning)
         assertEquals("My MasterDns", parsed?.remarks)
     }
 
@@ -133,5 +140,8 @@ class MasterDnsFmtTest {
         assertTrue(uri.contains("resolver=1.1.1.1"), uri)
         // Unset record type shares as the 65 default.
         assertTrue(uri.contains("rtype=65"), uri)
+        // Unset tuning is not written at all (pre-fix25 link).
+        profile.mdnsTuning = null
+        assertTrue(!MasterDnsFmt.toUri(profile).contains("tuning="))
     }
 }

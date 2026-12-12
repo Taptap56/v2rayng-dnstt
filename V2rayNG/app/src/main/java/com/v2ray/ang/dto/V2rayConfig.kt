@@ -107,6 +107,11 @@ data class V2rayConfig(
              * contract key is snake_case, hence SerializedName.*/
             @SerializedName("record_type")
             var recordType: Int? = null,
+            /*MasterDnsVPN per-entry tuning (fix25),
+             * "key=value;..." — only the masterdns builder
+             * sets it; null (blank tuning / every other
+             * outbound) is omitted by Gson, like relay.*/
+            var tuning: String? = null,
             /*SSH*/
             var username: String? = null,
             var privateKey: String? = null,

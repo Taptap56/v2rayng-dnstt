@@ -103,6 +103,16 @@ class ServerMasterDnsActivity : BaseServerActivity() {
                 onValueChange = { uiState.mdnsResolvers = it },
                 placeholder = stringResource(R.string.server_hint_masterdns_resolvers)
             )
+            // Optional per-entry tuning (fix25), same
+            // key=value;... shape as the DNSTT tuning field.
+            // Blank = core download defaults; the core clamps
+            // values and ignores unknown keys.
+            FormTextField(
+                label = stringResource(R.string.server_lab_masterdns_tuning),
+                value = uiState.mdnsTuning,
+                onValueChange = { uiState.mdnsTuning = it },
+                placeholder = stringResource(R.string.server_hint_masterdns_tuning)
+            )
         }
     }
 }

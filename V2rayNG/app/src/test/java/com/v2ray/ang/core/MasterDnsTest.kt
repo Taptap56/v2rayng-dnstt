@@ -25,6 +25,7 @@ class MasterDnsTest {
         resolvers: String? = "1.1.1.1,1.0.0.1",
         relay: String? = null,
         recordType: Int? = null,
+        tuning: String? = null,
     ) = ProfileItem(
         configType = EConfigType.MASTERDNS,
         server = domain,
@@ -35,6 +36,7 @@ class MasterDnsTest {
         mdnsResolvers = resolvers,
         mdnsRelay = relay,
         mdnsRecordType = recordType,
+        mdnsTuning = tuning,
     )
 
     @Test
@@ -71,6 +73,7 @@ class MasterDnsTest {
         assertNull(profile.mdnsMethod)
         assertNull(profile.mdnsResolvers)
         assertNull(profile.mdnsRecordType)
+        assertNull(profile.mdnsTuning)
         assertFalse(profile.isMasterDnsValid())
     }
 
@@ -203,6 +206,27 @@ class MasterDnsTest {
         // Unset relay stays absent so the core derives it.
         val noRelay = CoreOutboundBuilder.toOutboundMasterDns(masterDnsProfile())!!
         assertNull(noRelay.settings?.relay)
+    }
+
+    @Test
+    fun masterDnsTuningPassedThroughWhenSet() {
+        val outbound = CoreOutboundBuilder.toOutboundMasterDns(
+            masterDnsProfile(tuning = " batch=2;dup=2;maxdown=900 ")
+        )!!
+        assertEquals("batch=2;dup=2;maxdown=900", outbound.settings?.tuning)
+        val json = JsonUtil.toJson(outbound).orEmpty()
+        assertTrue(json.contains("\"tuning\":\"batch=2;dup=2;maxdown=900\""), json)
+        // Blank/unset tuning stays absent so the core's fix25
+        // defaults apply; other outbounds never carry it.
+        for (tuning in listOf(null, "", "   ")) {
+            val plain = CoreOutboundBuilder.toOutboundMasterDns(
+                masterDnsProfile(tuning = tuning)
+            )!!
+            assertNull(plain.settings?.tuning)
+            assertFalse(JsonUtil.toJson(plain).orEmpty().contains("tuning"))
+        }
+        val vmess = CoreOutboundBuilder.createInitOutbound(EConfigType.VMESS)!!
+        assertNull(vmess.settings?.tuning)
     }
 
     @Test

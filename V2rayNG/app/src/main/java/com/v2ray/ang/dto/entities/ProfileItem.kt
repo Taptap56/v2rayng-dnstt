@@ -183,6 +183,14 @@ data class ProfileItem(
     // pre-fix24 entries, which Gson reads as null and the
     // outbound builder maps to the 65 default.
     var mdnsRecordType: Int? = null,
+    // mdnsTuning: optional per-entry client tuning (fix25),
+    // "key=value;key=value" (batch/dup/setupdup/maxdown/
+    // mindown/maxup/workers/ping/nackgap/rto/strategy/
+    // microburst; the core clamps and ignores unknown keys).
+    // Null/blank = fix25 download defaults (batch=1, dup=1,
+    // setupdup=2, maxdown=1200). Absent in older configs,
+    // which Gson reads as null.
+    var mdnsTuning: String? = null,
 ) {
 
     /** True when this is a MasterDnsVPN entry with the domain and

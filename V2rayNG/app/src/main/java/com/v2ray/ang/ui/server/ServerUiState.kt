@@ -103,6 +103,7 @@ class ServerUiState(
     mdnsResolvers: String = MASTERDNS_DEFAULT_RESOLVERS,
     mdnsRelay: String = "",
     mdnsRecordType: Int = MASTERDNS_DEFAULT_RECORD_TYPE,
+    mdnsTuning: String = "",
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -181,6 +182,7 @@ class ServerUiState(
     var mdnsResolvers by mutableStateOf(mdnsResolvers)
     var mdnsRelay by mutableStateOf(mdnsRelay)
     var mdnsRecordType by mutableStateOf(mdnsRecordType)
+    var mdnsTuning by mutableStateOf(mdnsTuning)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -306,7 +308,8 @@ class ServerUiState(
                 masterDnsRecordTypeOrDefault(mdnsRecordType)
             } else {
                 null
-            }
+            },
+            mdnsTuning = if (isMasterDns) mdnsTuning.trim().nullIfBlank() else null
         )
     }
 
@@ -434,7 +437,12 @@ class ServerUiState(
                 // they open (and save) as the HTTPS/1FT2 default.
                 mdnsRecordType = masterDnsRecordTypeOrDefault(
                     initialConfig.mdnsRecordType
-                )
+                ),
+                mdnsTuning = if (initialConfig.configType == EConfigType.MASTERDNS) {
+                    initialConfig.mdnsTuning ?: ""
+                } else {
+                    ""
+                }
             )
 
         fun from(

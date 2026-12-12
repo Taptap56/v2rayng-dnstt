@@ -14,13 +14,15 @@ object MasterDnsFmt : FmtBase() {
 
     /**
      * Parses a MasterDnsVPN URL into a ProfileItem:
-     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7&rtype=65#remarks
+     * masterdns://domain?key=...&method=2&resolver=1.1.1.1,1.0.0.1&relay=203.0.113.7&rtype=65&tuning=batch%3D1%3Bdup%3D1#remarks
      * method is the DATA_ENCRYPTION_METHOD id (1=XOR, 2=ChaCha20,
      * 3/4/5=AES-128/192/256-GCM; missing or out of range becomes
      * the ChaCha20 default). rtype is the tunnel query record
      * type (65=HTTPS/1FT2 default, 64=SVCB/1F, 16=TXT; missing
      * or invalid becomes 65, so pre-fix24 links switch off TXT).
-     * "resolvers" is accepted as an alias
+     * tuning is the fix25 per-entry tuning string
+     * ("key=value;...", URL-encoded in the link; missing =
+     * core defaults). "resolvers" is accepted as an alias
      * of "resolver". The domain is mirrored into server with port
      * 53, like the editor saves it.
      *
@@ -64,6 +66,7 @@ object MasterDnsFmt : FmtBase() {
             config.mdnsRecordType = AppConfig.masterDnsRecordTypeOrDefault(
                 queryParam["rtype"]?.trim()?.toIntOrNull()
             )
+            config.mdnsTuning = queryParam["tuning"]?.trim()?.nullIfBlank()
         }
 
         return config
@@ -105,6 +108,12 @@ object MasterDnsFmt : FmtBase() {
                     config.mdnsRecordType
                 )
             )
+            // Only when set, so default entries share the same
+            // link as before fix25. Encoded whole: the ';' and
+            // '=' inside must not split the query.
+            config.mdnsTuning?.trim()?.nullIfBlank()?.let {
+                add("tuning=" + Utils.encodeURIComponent(it))
+            }
         }.joinToString("&")
 
         return "${HttpUtil.toIdnDomain(domain)}?$query#${Utils.encodeURIComponent(config.remarks)}"

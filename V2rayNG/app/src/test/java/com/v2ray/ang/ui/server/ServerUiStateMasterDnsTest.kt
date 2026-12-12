@@ -18,6 +18,7 @@ class ServerUiStateMasterDnsTest {
         mdnsMethod = 3,
         mdnsResolvers = "1.1.1.1,1.0.0.1",
         mdnsRecordType = 16,
+        mdnsTuning = "batch=2;dup=2",
     )
 
     @Test
@@ -29,6 +30,7 @@ class ServerUiStateMasterDnsTest {
         assertEquals(3, state.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", state.mdnsResolvers)
         assertEquals(16, state.mdnsRecordType)
+        assertEquals("batch=2;dup=2", state.mdnsTuning)
         assertEquals("53", state.port)
 
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
@@ -41,6 +43,7 @@ class ServerUiStateMasterDnsTest {
         assertEquals(3, restored.mdnsMethod)
         assertEquals("1.1.1.1,1.0.0.1", restored.mdnsResolvers)
         assertEquals(16, restored.mdnsRecordType)
+        assertEquals("batch=2;dup=2", restored.mdnsTuning)
         assertNull(restored.password)
     }
 
@@ -56,6 +59,8 @@ class ServerUiStateMasterDnsTest {
         assertEquals("", state.mdnsRelay)
         // New entries default to HTTPS/1FT2.
         assertEquals(65, state.mdnsRecordType)
+        // Tuning starts blank (core defaults).
+        assertEquals("", state.mdnsTuning)
         assertEquals("53", state.port)
     }
 
@@ -76,6 +81,7 @@ class ServerUiStateMasterDnsTest {
         assertNull(restored.mdnsMethod)
         assertNull(restored.mdnsResolvers)
         assertNull(restored.mdnsRecordType)
+        assertNull(restored.mdnsTuning)
     }
 
     @Test
@@ -93,11 +99,14 @@ class ServerUiStateMasterDnsTest {
         val state = ServerUiState.fromProfileItem(masterDnsProfile()).apply {
             mdnsKey = "   "
             mdnsResolvers = ""
+            mdnsTuning = "   "
         }
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.MASTERDNS))
 
         assertNull(restored.mdnsKey)
         // Empty resolvers stay null; the outbound defaults to 1.1.1.1.
         assertNull(restored.mdnsResolvers)
+        // Blank tuning stays null; the core defaults apply.
+        assertNull(restored.mdnsTuning)
     }
 }
