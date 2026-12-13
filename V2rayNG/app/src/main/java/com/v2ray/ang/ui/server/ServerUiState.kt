@@ -105,6 +105,16 @@ class ServerUiState(
     mdnsRelay: String = "",
     mdnsRecordType: Int = TAPTAPDNS_DEFAULT_RECORD_TYPE,
     mdnsTuning: String = "",
+    // Separate form fields for the common tuning keys; they are
+    // parsed from / merged back into mdnsTuning (see companion
+    // helpers), so storage and taptapdns:// links keep the one
+    // tuning string. Blank = core default.
+    mdnsKcpWindow: String = "",
+    mdnsKcpInterval: String = "",
+    mdnsKcpResend: String = "",
+    mdnsDownMtu: String = "",
+    mdnsUpMtu: String = "",
+    mdnsWorkers: String = "",
     mdnsBlockQuic: Boolean = true,
     isFetchingCert: Boolean = false
 ) {
@@ -185,6 +195,12 @@ class ServerUiState(
     var mdnsRelay by mutableStateOf(mdnsRelay)
     var mdnsRecordType by mutableStateOf(mdnsRecordType)
     var mdnsTuning by mutableStateOf(mdnsTuning)
+    var mdnsKcpWindow by mutableStateOf(mdnsKcpWindow)
+    var mdnsKcpInterval by mutableStateOf(mdnsKcpInterval)
+    var mdnsKcpResend by mutableStateOf(mdnsKcpResend)
+    var mdnsDownMtu by mutableStateOf(mdnsDownMtu)
+    var mdnsUpMtu by mutableStateOf(mdnsUpMtu)
+    var mdnsWorkers by mutableStateOf(mdnsWorkers)
     var mdnsBlockQuic by mutableStateOf(mdnsBlockQuic)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
@@ -312,7 +328,24 @@ class ServerUiState(
             } else {
                 null
             },
-            mdnsTuning = if (isTaptapDns) mdnsTuning.trim().nullIfBlank() else null,
+            // The separate fields win over the same keys typed
+            // in the tuning text; a blank field removes its key
+            // and every other tuning key is kept as typed.
+            mdnsTuning = if (isTaptapDns) {
+                mergeTaptapDnsTuning(
+                    mdnsTuning,
+                    listOf(
+                        "window" to mdnsKcpWindow,
+                        "interval" to mdnsKcpInterval,
+                        "resend" to mdnsKcpResend,
+                        "downmtu" to mdnsDownMtu,
+                        "upmtu" to mdnsUpMtu,
+                        "workers" to mdnsWorkers
+                    )
+                ).nullIfBlank()
+            } else {
+                null
+            },
             mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null
         )
     }
@@ -447,6 +480,14 @@ class ServerUiState(
                 } else {
                     ""
                 },
+                // Separate fields open filled from the stored
+                // tuning string; absent key = blank (default).
+                mdnsKcpWindow = taptapDnsField(initialConfig, "window"),
+                mdnsKcpInterval = taptapDnsField(initialConfig, "interval"),
+                mdnsKcpResend = taptapDnsField(initialConfig, "resend"),
+                mdnsDownMtu = taptapDnsField(initialConfig, "downmtu"),
+                mdnsUpMtu = taptapDnsField(initialConfig, "upmtu"),
+                mdnsWorkers = taptapDnsField(initialConfig, "workers"),
                 // Null (pre-fix26 entry) opens as ON; only an
                 // explicit opt-out shows off. Other types keep
                 // the default and never materialize the field.
@@ -460,6 +501,61 @@ class ServerUiState(
         fun from(
             initialConfig: ProfileItem
         ): ServerUiState = fromProfileItem(initialConfig)
+
+        /**
+         * Value of [key] in the entry's tuning string for the
+         * separate form field, "" when absent or not TaptapDNS.
+         * The last occurrence wins, matching a core that applies
+         * key=value pairs in order.
+         */
+        private fun taptapDnsField(config: ProfileItem, key: String): String {
+            if (config.configType != EConfigType.TAPTAPDNS) return ""
+            return config.mdnsTuning
+                ?.split(";")
+                ?.map { it.trim() }
+                ?.lastOrNull {
+                    it.contains("=") &&
+                        it.substringBefore("=").trim().lowercase() == key
+                }
+                ?.substringAfter("=")
+                ?.trim()
+                ?: ""
+        }
+
+        /**
+         * Merge the separate form fields back into the tuning
+         * text: a non-blank field overwrites its key in place
+         * (duplicates dropped, key normalized to lowercase), a
+         * blank field removes its key, keys not yet in the text
+         * are appended in field order, and every other segment
+         * is kept as typed.
+         */
+        private fun mergeTaptapDnsTuning(
+            tuning: String,
+            fields: List<Pair<String, String>>
+        ): String {
+            val values = fields.associate { (key, value) -> key to value.trim() }
+            val seen = mutableSetOf<String>()
+            val segments = mutableListOf<String>()
+            for (raw in tuning.split(";")) {
+                val segment = raw.trim()
+                if (segment.isEmpty()) continue
+                val key = segment.substringBefore("=").trim().lowercase()
+                if (segment.contains("=") && key in values) {
+                    if (!seen.add(key)) continue
+                    values[key]?.takeIf { it.isNotEmpty() }
+                        ?.let { segments += "$key=$it" }
+                } else {
+                    segments += segment
+                }
+            }
+            for ((key, value) in fields) {
+                if (key !in seen && value.trim().isNotEmpty()) {
+                    segments += "$key=${value.trim()}"
+                }
+            }
+            return segments.joinToString(";")
+        }
 
         val Saver: Saver<ServerUiState, String> = Saver(
             save = { JsonUtil.toJson(it.toProfileItem(ProfileItem.create(it.configType))) },

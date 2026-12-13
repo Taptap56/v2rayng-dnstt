@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.server
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -106,10 +107,58 @@ class ServerTaptapDnsActivity : BaseServerActivity() {
                 onValueChange = { uiState.mdnsResolvers = it },
                 placeholder = stringResource(R.string.server_hint_taptapdns_resolvers)
             )
+            // Common tuning keys as separate fields, like the
+            // DNSTT KCP window field. They are stored inside
+            // the tuning string below (window/interval/resend/
+            // downmtu/upmtu/workers); blank = core default,
+            // shown as the placeholder.
+            FormTextField(
+                label = stringResource(R.string.server_lab_taptapdns_kcp_window),
+                value = uiState.mdnsKcpWindow,
+                onValueChange = { uiState.mdnsKcpWindow = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_taptapdns_kcp_window)
+            )
+            FormTextField(
+                label = stringResource(R.string.server_lab_taptapdns_kcp_interval),
+                value = uiState.mdnsKcpInterval,
+                onValueChange = { uiState.mdnsKcpInterval = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_taptapdns_kcp_interval)
+            )
+            FormTextField(
+                label = stringResource(R.string.server_lab_taptapdns_kcp_resend),
+                value = uiState.mdnsKcpResend,
+                onValueChange = { uiState.mdnsKcpResend = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_taptapdns_kcp_resend)
+            )
+            FormTextField(
+                label = stringResource(R.string.server_lab_taptapdns_down_mtu),
+                value = uiState.mdnsDownMtu,
+                onValueChange = { uiState.mdnsDownMtu = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_taptapdns_down_mtu)
+            )
+            FormTextField(
+                label = stringResource(R.string.server_lab_taptapdns_up_mtu),
+                value = uiState.mdnsUpMtu,
+                onValueChange = { uiState.mdnsUpMtu = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_taptapdns_up_mtu)
+            )
+            FormTextField(
+                label = stringResource(R.string.server_lab_taptapdns_workers),
+                value = uiState.mdnsWorkers,
+                onValueChange = { uiState.mdnsWorkers = it },
+                keyboardType = KeyboardType.Number,
+                placeholder = stringResource(R.string.server_hint_taptapdns_workers)
+            )
             // Optional per-entry tuning, same
             // key=value;... shape as the DNSTT tuning field.
             // Blank = core defaults; the core clamps
-            // values and ignores unknown keys.
+            // values and ignores unknown keys. The fields
+            // above win over the same keys typed here.
             FormTextField(
                 label = stringResource(R.string.server_lab_taptapdns_tuning),
                 value = uiState.mdnsTuning,

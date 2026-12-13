@@ -34,6 +34,13 @@ class ServerUiStateTaptapDnsTest {
         assertEquals("1.1.1.1,1.0.0.1", state.mdnsResolvers)
         assertEquals(16, state.mdnsRecordType)
         assertEquals("workers=6;window=4096", state.mdnsTuning)
+        // Separate fields open filled from the tuning string.
+        assertEquals("4096", state.mdnsKcpWindow)
+        assertEquals("", state.mdnsKcpInterval)
+        assertEquals("", state.mdnsKcpResend)
+        assertEquals("", state.mdnsDownMtu)
+        assertEquals("", state.mdnsUpMtu)
+        assertEquals("6", state.mdnsWorkers)
         assertFalse(state.mdnsBlockQuic)
         assertEquals("53", state.port)
 
@@ -66,6 +73,12 @@ class ServerUiStateTaptapDnsTest {
         assertEquals(65, state.mdnsRecordType)
         // Tuning starts blank (core defaults).
         assertEquals("", state.mdnsTuning)
+        assertEquals("", state.mdnsKcpWindow)
+        assertEquals("", state.mdnsKcpInterval)
+        assertEquals("", state.mdnsKcpResend)
+        assertEquals("", state.mdnsDownMtu)
+        assertEquals("", state.mdnsUpMtu)
+        assertEquals("", state.mdnsWorkers)
         // QUIC block defaults on for new entries.
         assertTrue(state.mdnsBlockQuic)
         assertEquals("53", state.port)
@@ -81,6 +94,8 @@ class ServerUiStateTaptapDnsTest {
     @Test
     fun taptapDnsFieldsDoNotMaterializeForOtherTypes() {
         val state = ServerUiState.fromProfileItem(ProfileItem.create(EConfigType.VMESS))
+        assertEquals("", state.mdnsKcpWindow)
+        assertEquals("", state.mdnsWorkers)
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
 
         assertNull(restored.mdnsDomain)
@@ -108,6 +123,10 @@ class ServerUiStateTaptapDnsTest {
             mdnsKey = "   "
             mdnsResolvers = ""
             mdnsTuning = "   "
+            // The parsed fields would merge back in; clearing
+            // them too leaves no tuning at all.
+            mdnsKcpWindow = ""
+            mdnsWorkers = ""
         }
         val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
 
@@ -153,6 +172,92 @@ class ServerUiStateTaptapDnsTest {
         val off = reopened.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
         assertEquals(false, off.mdnsBlockQuic)
         assertFalse(ServerUiState.fromProfileItem(off).mdnsBlockQuic)
+    }
+
+    @Test
+    fun separateFieldsParseAllKeysAndKeepOtherTuningKeys() {
+        val profile = taptapDnsProfile().apply {
+            mdnsTuning = "fecdata=4;window=1024;interval=20;resend=3;" +
+                "downmtu=800;upmtu=120;workers=64;hold=10"
+        }
+        val state = ServerUiState.fromProfileItem(profile)
+        assertEquals("1024", state.mdnsKcpWindow)
+        assertEquals("20", state.mdnsKcpInterval)
+        assertEquals("3", state.mdnsKcpResend)
+        assertEquals("800", state.mdnsDownMtu)
+        assertEquals("120", state.mdnsUpMtu)
+        assertEquals("64", state.mdnsWorkers)
+
+        // Saving untouched keeps the stored string identical.
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals(profile.mdnsTuning, restored.mdnsTuning)
+    }
+
+    @Test
+    fun separateFieldsOverwriteInPlaceAndAppendNewKeys() {
+        val profile = taptapDnsProfile().apply {
+            mdnsTuning = "fecdata=4;window=1024;hold=10"
+        }
+        val state = ServerUiState.fromProfileItem(profile).apply {
+            mdnsKcpWindow = "512"
+            mdnsKcpInterval = "10"
+            mdnsWorkers = "256"
+        }
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        // window overwritten in place, other keys kept, new
+        // keys appended in field order.
+        assertEquals(
+            "fecdata=4;window=512;hold=10;interval=10;workers=256",
+            restored.mdnsTuning
+        )
+    }
+
+    @Test
+    fun blankSeparateFieldRemovesItsKeyOnly() {
+        val profile = taptapDnsProfile().apply {
+            mdnsTuning = "window=1024;fecparity=2;workers=64;hold=10"
+        }
+        val state = ServerUiState.fromProfileItem(profile).apply {
+            mdnsKcpWindow = ""
+            mdnsWorkers = "  "
+        }
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals("fecparity=2;hold=10", restored.mdnsTuning)
+    }
+
+    @Test
+    fun separateFieldWinsOverTuningTextEdit() {
+        val state = ServerUiState.fromProfileItem(taptapDnsProfile()).apply {
+            // User edits the tuning text but not the fields:
+            // the fields (4096/6) still win on save.
+            mdnsTuning = "window=111;workers=222;hold=5"
+        }
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals("window=4096;workers=6;hold=5", restored.mdnsTuning)
+    }
+
+    @Test
+    fun duplicateAndMixedCaseTuningKeysNormalizeOnSave() {
+        val profile = taptapDnsProfile().apply {
+            mdnsTuning = "Window=1024;hold=10;window=2048"
+        }
+        val state = ServerUiState.fromProfileItem(profile)
+        // Last occurrence is what the field shows.
+        assertEquals("2048", state.mdnsKcpWindow)
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals("window=2048;hold=10", restored.mdnsTuning)
+    }
+
+    @Test
+    fun separateFieldsAloneCreateTuningString() {
+        val state = ServerUiState.fromProfileItem(
+            ProfileItem.create(EConfigType.TAPTAPDNS)
+        ).apply {
+            mdnsDownMtu = "905"
+            mdnsUpMtu = "130"
+        }
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.TAPTAPDNS))
+        assertEquals("downmtu=905;upmtu=130", restored.mdnsTuning)
     }
 
     @Test
