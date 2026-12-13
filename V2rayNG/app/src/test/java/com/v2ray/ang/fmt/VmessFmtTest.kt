@@ -145,6 +145,47 @@ class VmessFmtTest {
     }
 
     @Test
+    fun roundTrip_vmessSlowdnsKcpWindowTuningLink() {
+        // Copy link JSON must carry KCP window + tuning
+        // lanjutan (fix36-ts-th copy-link edit), tuning
+        // verbatim; window preserved as entered (10086, the
+        // outbound builder clamps it).
+        val tuning = "edns=1400;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
+        val profile = vmessDnsttProfile().apply {
+            dnsttRecordType = "1ft2"
+            dnsttKcpWindow = 10086
+            dnsttTuning = tuning
+        }
+
+        val json = Utils.decode(VmessFmt.toUri(profile))
+
+        assertTrue(json.contains("\"slowdns_kcp_window\":\"10086\""), "export must carry slowdns_kcp_window: $json")
+        assertTrue(json.contains("\"slowdns_tuning\":\"$tuning\""), "export must carry slowdns_tuning: $json")
+        assertFalse(json.contains("dnstt_"), "export must not carry legacy dnstt_ keys: $json")
+
+        val parsed = VmessFmt.parse("vmess://" + VmessFmt.toUri(profile))
+
+        assertDnsttRestored(parsed, "1ft2")
+        assertEquals(10086, parsed?.dnsttKcpWindow)
+        assertEquals(tuning, parsed?.dnsttTuning)
+    }
+
+    @Test
+    fun import_oldVmessSlowdnsLinkWithoutKcpTuning() {
+        // Old JSON link (no slowdns_kcp_window/slowdns_tuning)
+        // still imports, both fields null = defaults.
+        val json = "{\"v\":\"2\",\"ps\":\"vmess dns\",\"add\":\"example.com\",\"port\":\"443\",\"id\":\"11111111-2222-4333-8444-555555555555\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"tcp\",\"type\":\"none\",\"host\":\"\",\"path\":\"\",\"tls\":\"\",\"sni\":\"\",\"slowdns_enabled\":\"1\",\"slowdns_ns\":\"ns.example.com\",\"slowdns_pubkey\":\"" + "a".repeat(64) + "\",\"slowdns_resolver\":\"1.1.1.1:53\",\"slowdns_type\":\"1ft2\"}"
+        val link = "vmess://" + Utils.encode(json)
+
+        val parsed = VmessFmt.parse(link)
+
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("1ft2", parsed?.dnsttRecordType)
+        assertNull(parsed?.dnsttKcpWindow)
+        assertNull(parsed?.dnsttTuning)
+    }
+
+    @Test
     fun importFromTapp_vmessSlowdns1fPemicuJson() {
         // A literal JSON link as TaptapApp-Go writes it
         // (hand-built, not via the exporter): slowdns_type=1f

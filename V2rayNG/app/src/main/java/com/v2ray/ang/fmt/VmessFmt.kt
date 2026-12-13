@@ -120,6 +120,13 @@ object VmessFmt : FmtBase() {
         if (!recordType.isNullOrBlank()) {
             config.dnsttRecordType = AppConfig.normalizeDnsttRecordType(recordType)
         }
+        // KCP window + tuning lanjutan (absent in old links =
+        // null = defaults; window preserved as entered, the
+        // outbound builder clamps it).
+        val kcpWindow = vmessQRCode.slowdns_kcp_window ?: vmessQRCode.dnstt_kcp_window
+        config.dnsttKcpWindow = kcpWindow?.trim()?.toIntOrNull()
+        val tuning = vmessQRCode.slowdns_tuning ?: vmessQRCode.dnstt_tuning
+        config.dnsttTuning = tuning?.nullIfBlank()
         if (!config.dnsttNS.isNullOrBlank() && !config.dnsttPubkey.isNullOrBlank()) {
             config.dnsttEnabled = true
         }
@@ -193,6 +200,8 @@ object VmessFmt : FmtBase() {
             vmessQRCode.slowdns_resolver = config.dnsttResolver?.nullIfBlank()
             vmessQRCode.slowdns_type =
                 AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
+            vmessQRCode.slowdns_kcp_window = config.dnsttKcpWindow?.toString()
+            vmessQRCode.slowdns_tuning = config.dnsttTuning?.nullIfBlank()
         }
         if (config.pemicuEnabled == true) {
             vmessQRCode.pemicu = "1"

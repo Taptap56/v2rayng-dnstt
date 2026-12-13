@@ -85,8 +85,8 @@ data class ProfileItem(
     // dnsttKcpWindow is the per-entry KCP window (fix11, editable
     // in the SlowDNS section; null/empty = default 4096, clamped
     // 16..8192 when building the outbound — see
-    // CoreOutboundBuilder.dnsttKcpWindowFor). It never travels in
-    // copy links (like the removed Pemicu Resolver).
+    // CoreOutboundBuilder.dnsttKcpWindowFor). It travels in copy
+    // links as slowdns_kcp_window (fix36-ts-th copy-link edit).
     // New fields only: absent in older configs, which Gson reads as
     // null (disabled / TXT default).
     var dnsttEnabled: Boolean? = null,
@@ -98,8 +98,8 @@ data class ProfileItem(
     // dnsttTuning (fix19): optional "key=value;key=value" DNSTT core
     // tuning (edns, nodelay, interval, resend, maxpolls, queue,
     // sessions, acknodelay); appended to the record type when building the
-    // outbound (CoreOutboundBuilder.dnsttRecordTypeFor). Never in
-    // copy links.
+    // outbound (CoreOutboundBuilder.dnsttRecordTypeFor). Travels in
+    // copy links as slowdns_tuning (fix36-ts-th copy-link edit).
     var dnsttTuning: String? = null,
 
     // Onering (dharak36/xray-onering, port TB v1.0.44 / TC v1.0.60):

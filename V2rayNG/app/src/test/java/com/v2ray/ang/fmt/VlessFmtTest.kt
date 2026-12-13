@@ -112,6 +112,52 @@ class VlessFmtTest {
     }
 
     @Test
+    fun roundTrip_vlessSlowdnsKcpWindowTuningLink() {
+        // Copy link must carry KCP window + tuning lanjutan
+        // (fix36-ts-th copy-link edit), tuning verbatim with
+        // its "=" and ";" separators.
+        val tuning = "edns=1400;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
+        val profile = vlessDnsttProfile().apply {
+            dnsttRecordType = "1ft2"
+            dnsttKcpWindow = 8192
+            dnsttTuning = tuning
+        }
+
+        val uri = "vless://" + VlessFmt.toUri(profile)
+
+        assertTrue(uri.contains("slowdns_kcp_window=8192"), "export must carry slowdns_kcp_window: $uri")
+        assertTrue(uri.contains("slowdns_tuning="), "export must carry slowdns_tuning: $uri")
+        assertFalse(uri.contains("dnstt_"), "export must not carry legacy dnstt_ params: $uri")
+
+        val parsed = VlessFmt.parse(uri)
+
+        assertDnsttRestored(parsed, "1ft2")
+        assertEquals(8192, parsed?.dnsttKcpWindow)
+        assertEquals(tuning, parsed?.dnsttTuning)
+    }
+
+    @Test
+    fun import_oldVlessSlowdnsLinkWithoutKcpTuning() {
+        // Old link (no slowdns_kcp_window/slowdns_tuning) still
+        // imports, both fields null = defaults.
+        val link = "vless://11111111-2222-4333-8444-555555555555@example.com:443" +
+            "?encryption=none&security=none&type=tcp" +
+            "&slowdns_enabled=1" +
+            "&slowdns_ns=ns.example.com" +
+            "&slowdns_pubkey=" + "a".repeat(64) +
+            "&slowdns_resolver=1.1.1.1%3A53" +
+            "&slowdns_type=1ft2" +
+            "#vless%20dns"
+
+        val parsed = VlessFmt.parse(link)
+
+        assertEquals(true, parsed?.dnsttEnabled)
+        assertEquals("1ft2", parsed?.dnsttRecordType)
+        assertNull(parsed?.dnsttKcpWindow)
+        assertNull(parsed?.dnsttTuning)
+    }
+
+    @Test
     fun importFromTapp_vlessSlowdns1ft2PemicuLink() {
         // A literal link as TaptapApp-Go writes it (hand-built,
         // not via the exporter) so the format itself is the test

@@ -58,12 +58,13 @@ open class FmtBase {
      * pemicu keys are "pemicu" (=="1" when on), "pemicu_domain",
      * "pemicu_port", "pemicu_interval"; SlowDNS keys are
      * "slowdns_enabled" (=="1" when on), "slowdns_type",
-     * "slowdns_resolver", "slowdns_ns", "slowdns_pubkey" — the
-     * fork's own legacy "dnstt_*" keys are read as a fallback
-     * (v2/v5 links) but never written, so a v6 link imports into
-     * Tapp without loss and a Tapp link imports here.
-     * "slowdns_kcp_window"/"slowdns_mtu" have no field on
-     * ProfileItem and are not carried (see FmtBase doc).
+     * "slowdns_resolver", "slowdns_ns", "slowdns_pubkey",
+     * "slowdns_kcp_window", "slowdns_tuning" — the fork's own
+     * legacy "dnstt_*" keys are read as a fallback (v2/v5 links)
+     * but never written, so a v6 link imports into Tapp without
+     * loss and a Tapp link imports here. KCP window + tuning
+     * travel in the link since fix36-ts-th copy-link edit; a
+     * link without them imports with both null (defaults).
      *
      * 1FTunnel links carry the NS + pubkey as bare "slowdns" /
      * "slowdnskey" instead — read as the lowest-priority
@@ -109,6 +110,15 @@ open class FmtBase {
         if (!recordType.isNullOrBlank()) {
             config.dnsttRecordType = AppConfig.normalizeDnsttRecordType(recordType)
         }
+        // KCP window + tuning lanjutan: preserved exactly as
+        // entered (the outbound builder clamps the window);
+        // absent in old links = null = defaults.
+        val kcpWindow = queryParam["slowdns_kcp_window"] ?: queryParam["dnstt_kcp_window"]
+        kcpWindow?.trim()?.toIntOrNull()?.let { config.dnsttKcpWindow = it }
+        val tuning = queryParam["slowdns_tuning"] ?: queryParam["dnstt_tuning"]
+        if (!tuning.isNullOrBlank()) {
+            config.dnsttTuning = tuning
+        }
     }
 
     /** Write the SlowDNS link parameters into a query map,
@@ -126,6 +136,8 @@ open class FmtBase {
                 dicQuery["slowdns_resolver"] = resolver
             }
             dicQuery["slowdns_type"] = AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
+            config.dnsttKcpWindow?.let { dicQuery["slowdns_kcp_window"] = it.toString() }
+            config.dnsttTuning?.nullIfBlank()?.let { dicQuery["slowdns_tuning"] = it }
         }
     }
 

@@ -30,6 +30,8 @@ data class VmessQRCode(
     var slowdns_resolver: String? = null,
     var slowdns_ns: String? = null,
     var slowdns_pubkey: String? = null,
+    var slowdns_kcp_window: String? = null,
+    var slowdns_tuning: String? = null,
     // 1FTunnel JSON names ("slowdns" = NS, "slowdnskey" =
     // pubkey). Read-only fallback, never written — export keeps
     // the Tapp slowdns_* names (see VmessFmt.toUri), mirroring
@@ -40,6 +42,8 @@ data class VmessQRCode(
     var dnstt_pubkey: String? = null,
     var dnstt_resolver: String? = null,
     var dnstt_record_type: String? = null,
+    var dnstt_kcp_window: String? = null,
+    var dnstt_tuning: String? = null,
 
     // Pemicu (Tapp names, v1.0.97+). Nullable so a plain server
     // exports byte-identical to before.
