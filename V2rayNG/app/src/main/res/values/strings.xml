@@ -140,7 +140,7 @@
     <string name="server_lab_taptapdns_workers">Workers</string>
     <string name="server_hint_taptapdns_workers">(kosong = 256)</string>
     <string name="server_lab_taptapdns_tuning">Tuning lanjutan</string>
-    <string name="server_hint_taptapdns_tuning">(opsional) sessions=1;interval=10;resend=2;polls=0;hold=10;pending=4096;fecdata=10;fecparity=0;balanced=0</string>
+    <string name="server_hint_taptapdns_tuning">(opsional) sessions=1;edns=1232;acknodelay=1;interval=10;resend=2;polls=0;hold=10;pending=4096;fecdata=10;fecparity=0;balanced=0</string>
     <string name="server_lab_taptapdns_block_quic">Block QUIC (UDP/443)</string>
     <string name="server_desc_taptapdns_block_quic">Force apps like YouTube to TCP; QUIC over the UDP relay stalls on this tunnel</string>
     <string name="server_lab_address3">address</string>
