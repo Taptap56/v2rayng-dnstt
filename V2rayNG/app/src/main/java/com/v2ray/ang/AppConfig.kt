@@ -240,21 +240,28 @@ object AppConfig {
     const val DNSTT_KCP_WINDOW_MAX = 8192
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
-    // 1F/1FT2 (1FTunnel): 1F = SVCB (QTYPE 64), 1FT2 = HTTPS
-    // (QTYPE 65) — decompile 1FTunnel v0.7.23. The engine
-    // (Taptap56/xray-core DNSTT) accepts "1f"/"svcb" and
-    // "https"/"1ft2"; the editor stores the 1F/1FT2 labels so a
-    // SlowDNS entry keeps its type through copy/import (Tapp
-    // writes slowdns_type 1f/1ft2; its SSH dnstt_record_type is
-    // the mapped svcb/https — see dnsttRecordTypeForSshLink).
+    // TS/TH (display names, fix40): TS = SVCB (QTYPE 64, stored
+    // "1f"), TH = HTTPS (QTYPE 65, stored "1ft2") — the old
+    // 1F/1FT2 names came from 1FTunnel. Only the display label
+    // changed: stored values and link values stay "1f"/"1ft2"
+    // so old profiles, old links and Tapp copy/import keep
+    // working unchanged (Tapp writes slowdns_type 1f/1ft2; its
+    // SSH dnstt_record_type is the mapped svcb/https — see
+    // dnsttRecordTypeForSshLink). The engine accepts
+    // "1f"/"svcb" and "https"/"1ft2" as before.
     const val DNSTT_RECORD_TYPE_OTOMATIS = "otomatis"
     const val DNSTT_RECORD_TYPE_1F = "1f"
     const val DNSTT_RECORD_TYPE_1FT2 = "1ft2"
     const val DNSTT_DEFAULT_RECORD_TYPE = DNSTT_RECORD_TYPE_TXT
 
+    /** Display labels for the SVCB/HTTPS record types (fix40):
+     * TS (SVCB) is stored "1f", TH (HTTPS) is stored "1ft2". */
+    const val DNSTT_RECORD_TYPE_LABEL_TS = "TS (SVCB)"
+    const val DNSTT_RECORD_TYPE_LABEL_TH = "TH (HTTPS)"
+
     /** The record types the editor offers, in display order —
-     * the same set TaptapApp-Go offers (Otomatis/TXT/NULL/1F/
-     * 1FT2). Stored lowercase. */
+     * Otomatis/TXT/NULL/TS (SVCB)/TH (HTTPS). Stored lowercase
+     * ("1f"/"1ft2" for TS/TH). */
     val DNSTT_RECORD_TYPES = listOf(
         DNSTT_RECORD_TYPE_OTOMATIS,
         DNSTT_RECORD_TYPE_TXT,
@@ -286,8 +293,13 @@ object AppConfig {
     }
 
     fun normalizeDnsttRecordType(v: String?): String = when (v?.trim()?.lowercase()) {
-        DNSTT_RECORD_TYPE_1F, "svcb" -> DNSTT_RECORD_TYPE_1F
-        DNSTT_RECORD_TYPE_1FT2, "https" -> DNSTT_RECORD_TYPE_1FT2
+        // TS = SVCB, TH = HTTPS (fix40 display names); the old
+        // 1F/1FT2 names and labels stay accepted so old links
+        // and profiles keep reading back the same type.
+        DNSTT_RECORD_TYPE_1F, "svcb", "ts", "ts (svcb)", "1f (svcb)" ->
+            DNSTT_RECORD_TYPE_1F
+        DNSTT_RECORD_TYPE_1FT2, "https", "th", "th (https)", "1ft2 (https)" ->
+            DNSTT_RECORD_TYPE_1FT2
         DNSTT_RECORD_TYPE_OTOMATIS, "auto" -> DNSTT_RECORD_TYPE_OTOMATIS
         DNSTT_RECORD_TYPE_NULL -> DNSTT_RECORD_TYPE_NULL
         DNSTT_RECORD_TYPE_TXT, null, "" -> DNSTT_RECORD_TYPE_TXT
@@ -304,6 +316,20 @@ object AppConfig {
         DNSTT_RECORD_TYPE_1FT2 -> "https"
         else -> normalizeDnsttRecordType(v)
     }
+
+    /** Editor display label for a stored record type: TS (SVCB)
+     * for "1f", TH (HTTPS) for "1ft2", uppercase otherwise. */
+    fun dnsttRecordTypeLabel(v: String?): String =
+        when (normalizeDnsttRecordType(v)) {
+            DNSTT_RECORD_TYPE_1F -> DNSTT_RECORD_TYPE_LABEL_TS
+            DNSTT_RECORD_TYPE_1FT2 -> DNSTT_RECORD_TYPE_LABEL_TH
+            else -> normalizeDnsttRecordType(v).uppercase()
+        }
+
+    /** Stored record type for an editor display label. Accepts
+     * the new TS/TH labels and the old 1F/1FT2 ones. */
+    fun dnsttRecordTypeFromLabel(label: String?): String =
+        normalizeDnsttRecordType(label)
 
     /** Onering (dharak36/xray-onering, port TB v1.0.44 / TC v1.0.60):
      * the TLS ServerName sent to the core is "onering:<real>:<bug>" —

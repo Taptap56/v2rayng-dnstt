@@ -86,12 +86,12 @@ class ServerTaptapDnsActivity : BaseServerActivity() {
             )
             // Record type labels are protocol names, not
             // localized (same as the method dropdown above).
-            // TXT is filtered by some operators, so HTTPS
-            // (1FT2) is the default.
+            // TXT is filtered by some operators, so TH (HTTPS,
+            // stored 65, formerly "1FT2") is the default.
             FormDropdownField(
                 stringResource(R.string.server_lab_taptapdns_record_type),
                 taptapDnsRecordTypeLabel(uiState.mdnsRecordType),
-                listOf("1FT2 (HTTPS)", "1F (SVCB)", "TXT"),
+                listOf("TH (HTTPS)", "TS (SVCB)", "TXT"),
                 { uiState.mdnsRecordType = taptapDnsRecordTypeValue(it) }
             )
             FormTextField(
@@ -149,16 +149,17 @@ private fun taptapDnsMethodValue(label: String): Int = when (label) {
     else -> AppConfig.TAPTAPDNS_METHOD_CHACHA20
 }
 
-/** Query record type -> dropdown label (default HTTPS/1FT2). */
+/** Query record type -> dropdown label (default TH/HTTPS). */
 private fun taptapDnsRecordTypeLabel(recordType: Int): String = when (recordType) {
-    AppConfig.TAPTAPDNS_RECORD_SVCB -> "1F (SVCB)"
+    AppConfig.TAPTAPDNS_RECORD_SVCB -> "TS (SVCB)"
     AppConfig.TAPTAPDNS_RECORD_TXT -> "TXT"
-    else -> "1FT2 (HTTPS)"
+    else -> "TH (HTTPS)"
 }
 
-/** Dropdown label -> query record type (default HTTPS/1FT2). */
+/** Dropdown label -> query record type (default TH/HTTPS).
+ * The old 1F/1FT2 labels stay accepted (fix40 rename). */
 private fun taptapDnsRecordTypeValue(label: String): Int = when (label) {
-    "1F (SVCB)" -> AppConfig.TAPTAPDNS_RECORD_SVCB
+    "TS (SVCB)", "1F (SVCB)", "TS", "1F" -> AppConfig.TAPTAPDNS_RECORD_SVCB
     "TXT" -> AppConfig.TAPTAPDNS_RECORD_TXT
     else -> AppConfig.TAPTAPDNS_RECORD_HTTPS
 }
