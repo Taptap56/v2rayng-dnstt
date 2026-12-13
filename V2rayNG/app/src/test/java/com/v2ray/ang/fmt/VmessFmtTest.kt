@@ -150,7 +150,7 @@ class VmessFmtTest {
         // lanjutan (fix36-ts-th copy-link edit), tuning
         // verbatim; window preserved as entered (10086, the
         // outbound builder clamps it).
-        val tuning = "edns=1400;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
+        val tuning = "mtu=1400;edns=1400;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
         val profile = vmessDnsttProfile().apply {
             dnsttRecordType = "1ft2"
             dnsttKcpWindow = 10086
