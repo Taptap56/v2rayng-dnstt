@@ -124,6 +124,7 @@ jobs:
         chmod 755 gradlew
         ./gradlew :app:testPlaystoreDebugUnitTest \
           --tests "com.v2ray.ang.core.DnsttTest" \
+          --tests "com.v2ray.ang.AppConfigDnsttLabelTest" \
           --tests "com.v2ray.ang.ui.server.ServerUiStateDnsttTest" \
           --tests "com.v2ray.ang.core.SshTest" \
           --tests "com.v2ray.ang.ui.server.ServerUiStateSshTest" \
