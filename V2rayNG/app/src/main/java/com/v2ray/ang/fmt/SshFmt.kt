@@ -130,9 +130,9 @@ object SshFmt : FmtBase() {
         val dicQuery = HashMap<String, String>()
         // DNSTT (SlowDNS): Tapp's SSH link carries the dnstt_*
         // names (its vless/trojan/ss/vmess links carry slowdns_*
-        // instead). The record type is mapped 1F -> "svcb",
-        // 1FT2 -> "https" (AppConfig.dnsttRecordTypeForSshLink),
-        // so a Tapp SSH import reads it back as 1F/1FT2.
+        // instead). The record type is written ts/th like every
+        // other link (AppConfig.dnsttRecordTypeForSshLink);
+        // import also accepts old 1f/1ft2/svcb/https.
         if (config.isSshSlowDns()) {
             config.dnsttNS?.nullIfBlank()?.let { dicQuery["dnstt_ns"] = it }
             config.dnsttPubkey?.nullIfBlank()?.let { dicQuery["dnstt_pubkey"] = it }

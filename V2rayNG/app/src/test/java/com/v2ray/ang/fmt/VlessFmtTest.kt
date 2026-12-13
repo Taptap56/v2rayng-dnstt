@@ -96,7 +96,7 @@ class VlessFmtTest {
 
         val uri = "vless://" + VlessFmt.toUri(profile)
 
-        assertTrue(uri.contains("slowdns_type=1f"), "export must carry slowdns_type=1f: $uri")
+        assertTrue(uri.contains("slowdns_type=ts"), "export must carry slowdns_type=ts: $uri")
         assertTrue(uri.contains("slowdns_ns=ns.example.com"), "export must carry slowdns_ns: $uri")
         assertTrue(uri.contains("pemicu=1"), "export must carry pemicu=1: $uri")
         assertTrue(uri.contains("pemicu_domain=www.udemy.com"), "export must carry pemicu_domain: $uri")
@@ -125,6 +125,7 @@ class VlessFmtTest {
 
         val uri = "vless://" + VlessFmt.toUri(profile)
 
+        assertTrue(uri.contains("slowdns_type=th"), "export must carry slowdns_type=th: $uri")
         assertTrue(uri.contains("slowdns_kcp_window=8192"), "export must carry slowdns_kcp_window: $uri")
         assertTrue(uri.contains("slowdns_tuning="), "export must carry slowdns_tuning: $uri")
         assertFalse(uri.contains("dnstt_"), "export must not carry legacy dnstt_ params: $uri")

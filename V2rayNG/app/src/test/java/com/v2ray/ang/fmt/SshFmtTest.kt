@@ -62,7 +62,7 @@ class SshFmtTest {
 
         val uri = "ssh://" + SshFmt.toUri(profile)
 
-        assertTrue(uri.contains("dnstt_record_type=svcb"), "SSH export must map 1F to svcb: $uri")
+        assertTrue(uri.contains("dnstt_record_type=ts"), "SSH export must map TS to ts: $uri")
         assertTrue(uri.contains("pemicu=1"), "SSH export must carry pemicu=1: $uri")
         assertTrue(uri.contains("pemicu_domain=www.udemy.com"), "SSH export must carry pemicu_domain: $uri")
         assertFalse(uri.contains("slowdns_"), "SSH export must not carry slowdns_ params: $uri")

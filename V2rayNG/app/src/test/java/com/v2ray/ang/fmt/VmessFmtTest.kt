@@ -129,7 +129,7 @@ class VmessFmtTest {
 
         val json = Utils.decode(VmessFmt.toUri(profile))
 
-        assertTrue(json.contains("\"slowdns_type\":\"1ft2\""), "export must carry slowdns_type 1ft2: $json")
+        assertTrue(json.contains("\"slowdns_type\":\"th\""), "export must carry slowdns_type th: $json")
         assertTrue(json.contains("\"slowdns_ns\":\"ns.example.com\""), "export must carry slowdns_ns: $json")
         assertTrue(json.contains("\"pemicu\":\"1\""), "export must carry pemicu: $json")
         assertTrue(json.contains("\"pemicu_domain\":\"www.udemy.com\""), "export must carry pemicu_domain: $json")

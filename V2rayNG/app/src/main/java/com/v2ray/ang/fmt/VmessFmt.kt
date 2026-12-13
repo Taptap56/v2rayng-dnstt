@@ -199,7 +199,7 @@ object VmessFmt : FmtBase() {
             vmessQRCode.slowdns_pubkey = config.dnsttPubkey?.nullIfBlank()
             vmessQRCode.slowdns_resolver = config.dnsttResolver?.nullIfBlank()
             vmessQRCode.slowdns_type =
-                AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
+                AppConfig.dnsttRecordTypeForLink(config.dnsttRecordType)
             vmessQRCode.slowdns_kcp_window = config.dnsttKcpWindow?.toString()
             vmessQRCode.slowdns_tuning = config.dnsttTuning?.nullIfBlank()
         }

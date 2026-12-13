@@ -123,9 +123,9 @@ open class FmtBase {
 
     /** Write the SlowDNS link parameters into a query map,
      * with the Tapp names (see getSlowdnsPemicuFromQuery).
-     * The record type is written raw ("1f"/"1ft2"/"otomatis"/
-     * "txt"/"null") — the SSH writer maps it to svcb/https via
-     * AppConfig.dnsttRecordTypeForSshLink after calling this. */
+     * The record type is written in link form ("ts"/"th"/
+     * "otomatis"/"txt"/"null", AppConfig.dnsttRecordTypeForLink);
+     * import also accepts the old 1f/1ft2/svcb/https. */
     fun putSlowdnsQuery(dicQuery: MutableMap<String, String>, config: ProfileItem) {
         if (config.isDnsttEnabled()) {
             dicQuery["slowdns_enabled"] = "1"
@@ -135,7 +135,7 @@ open class FmtBase {
             if (!resolver.isNullOrBlank()) {
                 dicQuery["slowdns_resolver"] = resolver
             }
-            dicQuery["slowdns_type"] = AppConfig.normalizeDnsttRecordType(config.dnsttRecordType)
+            dicQuery["slowdns_type"] = AppConfig.dnsttRecordTypeForLink(config.dnsttRecordType)
             config.dnsttKcpWindow?.let { dicQuery["slowdns_kcp_window"] = it.toString() }
             config.dnsttTuning?.nullIfBlank()?.let { dicQuery["slowdns_tuning"] = it }
         }

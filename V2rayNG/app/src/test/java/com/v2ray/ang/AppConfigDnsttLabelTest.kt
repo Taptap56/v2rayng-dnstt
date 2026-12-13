@@ -3,8 +3,9 @@ package com.v2ray.ang
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** fix40: display rename 1F -> TS (SVCB), 1FT2 -> TH (HTTPS).
- * Stored/link values stay "1f"/"1ft2"; old names stay accepted. */
+/** fix40 display + fix36-ts-th link: TS (SVCB)/TH (HTTPS).
+ * Stored values stay "1f"/"1ft2", copied links write
+ * "ts"/"th"; old names stay accepted on import. */
 class AppConfigDnsttLabelTest {
 
     @Test
@@ -36,8 +37,12 @@ class AppConfigDnsttLabelTest {
     }
 
     @Test
-    fun sshLinkMappingUnchanged() {
-        assertEquals("svcb", AppConfig.dnsttRecordTypeForSshLink("1f"))
-        assertEquals("https", AppConfig.dnsttRecordTypeForSshLink("1ft2"))
+    fun linkValuesAreTsTh() {
+        assertEquals("ts", AppConfig.dnsttRecordTypeForLink("1f"))
+        assertEquals("th", AppConfig.dnsttRecordTypeForLink("1ft2"))
+        assertEquals("ts", AppConfig.dnsttRecordTypeForSshLink("1f"))
+        assertEquals("th", AppConfig.dnsttRecordTypeForSshLink("1ft2"))
+        assertEquals("txt", AppConfig.dnsttRecordTypeForLink("txt"))
+        assertEquals("otomatis", AppConfig.dnsttRecordTypeForLink("otomatis"))
     }
 }

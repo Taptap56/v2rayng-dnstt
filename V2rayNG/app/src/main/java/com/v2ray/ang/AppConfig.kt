@@ -240,15 +240,13 @@ object AppConfig {
     const val DNSTT_KCP_WINDOW_MAX = 8192
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
-    // TS/TH (display names, fix40): TS = SVCB (QTYPE 64, stored
-    // "1f"), TH = HTTPS (QTYPE 65, stored "1ft2") — the old
-    // 1F/1FT2 names came from 1FTunnel. Only the display label
-    // changed: stored values and link values stay "1f"/"1ft2"
-    // so old profiles, old links and Tapp copy/import keep
-    // working unchanged (Tapp writes slowdns_type 1f/1ft2; its
-    // SSH dnstt_record_type is the mapped svcb/https — see
-    // dnsttRecordTypeForSshLink). The engine accepts
-    // "1f"/"svcb" and "https"/"1ft2" as before.
+    // TS/TH (fix40 display, fix36-ts-th link): TS = SVCB
+    // (QTYPE 64), TH = HTTPS (QTYPE 65) — the old 1F/1FT2
+    // names came from 1FTunnel. Stored profile values stay
+    // "1f"/"1ft2" (engine unchanged), but copied links now
+    // write "ts"/"th" everywhere (user request 2026-12-13).
+    // Import still accepts 1f/1ft2/svcb/https/ts/th, so old
+    // links and Tapp links keep working.
     const val DNSTT_RECORD_TYPE_OTOMATIS = "otomatis"
     const val DNSTT_RECORD_TYPE_1F = "1f"
     const val DNSTT_RECORD_TYPE_1FT2 = "1ft2"
@@ -306,16 +304,20 @@ object AppConfig {
         else -> DNSTT_RECORD_TYPE_TXT
     }
 
-    /** The SSH-link value for a stored record type — Tapp's
-     * slowdnsRecordType: 1F -> "svcb", 1FT2 -> "https", the rest
-     * unchanged. Tapp's SSH links carry dnstt_record_type in
-     * this form; its vless/trojan/ss/vmess links carry the raw
-     * slowdns_type instead. */
-    fun dnsttRecordTypeForSshLink(v: String?): String? = when (normalizeDnsttRecordType(v)) {
-        DNSTT_RECORD_TYPE_1F -> "svcb"
-        DNSTT_RECORD_TYPE_1FT2 -> "https"
+    /** The copied-link value for a stored record type:
+     * TS stored "1f" -> "ts", TH stored "1ft2" -> "th", the
+     * rest unchanged. Used by every share-link writer
+     * (VMess/VLESS/Trojan/SS slowdns_type, SSH
+     * dnstt_record_type). Import normalizes ts/th and the
+     * old 1f/1ft2/svcb/https back to the stored values. */
+    fun dnsttRecordTypeForLink(v: String?): String = when (normalizeDnsttRecordType(v)) {
+        DNSTT_RECORD_TYPE_1F -> "ts"
+        DNSTT_RECORD_TYPE_1FT2 -> "th"
         else -> normalizeDnsttRecordType(v)
     }
+
+    /** SSH-link value — same ts/th form as every other link. */
+    fun dnsttRecordTypeForSshLink(v: String?): String? = dnsttRecordTypeForLink(v)
 
     /** Editor display label for a stored record type: TS (SVCB)
      * for "1f", TH (HTTPS) for "1ft2", uppercase otherwise. */

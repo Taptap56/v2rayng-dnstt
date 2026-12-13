@@ -48,7 +48,7 @@ class TrojanFmtTest {
         // legacy dnstt_* names.
         val uri = "trojan://" + TrojanFmt.toUri(trojanDnsttProfile())
 
-        assertTrue(uri.contains("slowdns_type=1f"), "export must carry slowdns_type=1f: $uri")
+        assertTrue(uri.contains("slowdns_type=ts"), "export must carry slowdns_type=ts: $uri")
         assertTrue(uri.contains("slowdns_ns=ns.example.com"), "export must carry slowdns_ns: $uri")
         assertTrue(uri.contains("pemicu=1"), "export must carry pemicu=1: $uri")
         assertTrue(uri.contains("pemicu_domain=www.udemy.com"), "export must carry pemicu_domain: $uri")
