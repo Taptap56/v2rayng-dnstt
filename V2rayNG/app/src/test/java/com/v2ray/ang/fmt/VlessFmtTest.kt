@@ -116,7 +116,7 @@ class VlessFmtTest {
         // Copy link must carry KCP window + tuning lanjutan
         // (fix36-ts-th copy-link edit), tuning verbatim with
         // its "=" and ";" separators.
-        val tuning = "mtu=1400;edns=1400;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
+        val tuning = "edns=1400;mtu=1400;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
         val profile = vlessDnsttProfile().apply {
             dnsttRecordType = "1ft2"
             dnsttKcpWindow = 8192
