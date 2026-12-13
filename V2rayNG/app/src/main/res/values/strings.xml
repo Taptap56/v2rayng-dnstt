@@ -126,7 +126,7 @@
     <string name="server_hint_taptapdns_resolvers">1.1.1.1,1.0.0.1,8.8.8.8</string>
     <string name="server_lab_taptapdns_record_type">Record type</string>
     <string name="server_lab_taptapdns_relay">UDP relay (optional)</string>
-    <string name="server_hint_taptapdns_relay">empty = auto</string>
+    <string name="server_hint_taptapdns_relay">empty = auto (server IP:7300)</string>
     <string name="server_lab_taptapdns_kcp_window">KCP window</string>
     <string name="server_hint_taptapdns_kcp_window">(kosong = 512)</string>
     <string name="server_lab_taptapdns_kcp_interval">KCP interval</string>

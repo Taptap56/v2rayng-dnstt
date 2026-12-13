@@ -112,6 +112,25 @@ object AppConfig {
     // predecessor entry). A single resolver made tunnel startup
     // hostage to one anycast path on mobile networks.
     const val TAPTAPDNS_DEFAULT_RESOLVERS = "1.1.1.1,1.0.0.1,8.8.8.8"
+    // UDP relay default port (fix40; was 7301 in the
+    // MasterDnsVPN era). The relay field stays optional:
+    // blank = auto (server IP:7300); a bare host/IP gets this
+    // port appended, an explicit host:port is kept as entered.
+    const val TAPTAPDNS_UDP_RELAY_DEFAULT_PORT = 7300
+
+    /** Relay value for the core: null when blank (auto), the
+     * entered host:port unchanged, or host with the default
+     * relay port appended when no port was entered. */
+    fun normalizeTaptapDnsRelay(v: String?): String? {
+        val relay = v?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val hasPort = if (relay.startsWith("[")) relay.contains("]:")
+            else relay.count { it == ':' } == 1 &&
+                relay.substringAfter(':').all { it.isDigit() }
+        if (hasPort) return relay
+        return if (relay.count { it == ':' } > 1 && !relay.startsWith("["))
+            "[$relay]:$TAPTAPDNS_UDP_RELAY_DEFAULT_PORT"
+        else "$relay:$TAPTAPDNS_UDP_RELAY_DEFAULT_PORT"
+    }
     const val TAPTAPDNS_METHOD_NONE = 0
     const val TAPTAPDNS_METHOD_XOR = 1
     const val TAPTAPDNS_METHOD_CHACHA20 = 2

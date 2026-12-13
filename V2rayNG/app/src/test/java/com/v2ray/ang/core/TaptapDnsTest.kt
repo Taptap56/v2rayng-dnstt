@@ -212,9 +212,15 @@ class TaptapDnsTest {
         val outbound = CoreOutboundBuilder.toOutboundTaptapDns(
             taptapDnsProfile(relay = " 203.0.113.7 ")
         )!!
-        assertEquals("203.0.113.7", outbound.settings?.relay)
+        // Bare host/IP gets the default relay port 7300 (fix40).
+        assertEquals("203.0.113.7:7300", outbound.settings?.relay)
         val json = JsonUtil.toJson(outbound).orEmpty()
-        assertTrue(json.contains("\"relay\":\"203.0.113.7\""), json)
+        assertTrue(json.contains("\"relay\":\"203.0.113.7:7300\""), json)
+        // An explicit port is kept as entered.
+        val explicit = CoreOutboundBuilder.toOutboundTaptapDns(
+            taptapDnsProfile(relay = "203.0.113.7:7301")
+        )!!
+        assertEquals("203.0.113.7:7301", explicit.settings?.relay)
         // Unset relay stays absent so the core derives it.
         val noRelay = CoreOutboundBuilder.toOutboundTaptapDns(taptapDnsProfile())!!
         assertNull(noRelay.settings?.relay)

@@ -423,7 +423,7 @@ object CoreOutboundBuilder {
             settings.key = profileItem.mdnsKey?.trim().orEmpty()
             settings.method = AppConfig.taptapDnsMethodOrDefault(profileItem.mdnsMethod)
             settings.resolvers = taptapDnsResolversFor(profileItem)
-            settings.relay = profileItem.mdnsRelay?.trim().nullIfBlank()
+            settings.relay = AppConfig.normalizeTaptapDnsRelay(profileItem.mdnsRelay)
             settings.recordType =
                 AppConfig.taptapDnsRecordTypeOrDefault(profileItem.mdnsRecordType)
             // fix25 tuning passes through untouched; the core
