@@ -395,11 +395,14 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         }
         FormDropdownField(
             stringResource(R.string.server_lab_dnstt_record_type),
-            state.dnsttRecordType.uppercase(),
-            // OTOMATIS/TXT/NULL/1F/1FT2 — the same set Tapp
-            // offers; 1F = SVCB (TYPE 64), 1FT2 = HTTPS (TYPE 65).
-            AppConfig.DNSTT_RECORD_TYPES.map { it.uppercase() },
-            { state.dnsttRecordType = it.lowercase() }
+            AppConfig.dnsttRecordTypeLabel(state.dnsttRecordType),
+            // OTOMATIS/TXT/NULL/TS (SVCB)/TH (HTTPS); TS is
+            // stored "1f", TH stored "1ft2" (fix40 rename,
+            // display only — old values/links unchanged).
+            AppConfig.DNSTT_RECORD_TYPES.map {
+                AppConfig.dnsttRecordTypeLabel(it)
+            },
+            { state.dnsttRecordType = AppConfig.dnsttRecordTypeFromLabel(it) }
         )
         FormTextField(
             stringResource(R.string.server_lab_dnstt_ns),
