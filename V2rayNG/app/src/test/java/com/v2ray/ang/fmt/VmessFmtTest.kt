@@ -160,7 +160,9 @@ class VmessFmtTest {
         val json = Utils.decode(VmessFmt.toUri(profile))
 
         assertTrue(json.contains("\"slowdns_kcp_window\":\"10086\""), "export must carry slowdns_kcp_window: $json")
-        assertTrue(json.contains("\"slowdns_tuning\":\"$tuning\""), "export must carry slowdns_tuning: $json")
+        // Gson escapes "=" in the tuning value, so assert the
+        // key here; verbatim value is asserted after parse.
+        assertTrue(json.contains("\"slowdns_tuning\":"), "export must carry slowdns_tuning: $json")
         assertFalse(json.contains("dnstt_"), "export must not carry legacy dnstt_ keys: $json")
 
         val parsed = VmessFmt.parse("vmess://" + VmessFmt.toUri(profile))
