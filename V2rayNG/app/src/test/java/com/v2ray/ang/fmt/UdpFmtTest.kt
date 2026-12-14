@@ -91,7 +91,7 @@ class UdpFmtTest {
     fun hysteriaDnsttRoundTrip() {
         val fp = "1c2f145e83f88c4c5c68748dd02800e269a3c49ae20f33eb8813854b188d6539"
         val link = "udp://secret@example.com:36713?engine=hysteria" +
-            "&obfs=salamander&obfs-password=<redacted>" +
+            "&obfs=salamander&obfs-password=obfspw" +
             "&sni=udp.example.com&pinSHA256=$fp" +
             "&slowdns_enabled=1&slowdns_ns=mdns2.example.com" +
             "&slowdns_pubkey=" + "ab".repeat(32) +
