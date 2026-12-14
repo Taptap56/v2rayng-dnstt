@@ -283,14 +283,11 @@ object MmkvManager {
             return null
         }
         val profile = JsonUtil.fromJsonSafe(json, ProfileItem::class.java)
-        // A profile stored by a MasterDnsVPN-era build migrates
-        // to TaptapDNS here: same fields, but legacy tuning keys
-        // are stripped (an old workers=6 would slow the new
-        // core). In-memory only; it persists on the next save.
-        if (profile != null && AppConfig.isLegacyTaptapDnsStoredJson(json)) {
-            profile.migrateLegacyTaptapDnsTuning()
-        }
-        return profile
+        // A stored Udp Hysteria/ZiVPN entry migrates to the
+        // built-in Hysteria2 entry here (the standalone Udp
+        // entry was removed). In-memory only; it persists on
+        // the next save.
+        return profile?.migrateLegacyUdpHysteria()
     }
 
 

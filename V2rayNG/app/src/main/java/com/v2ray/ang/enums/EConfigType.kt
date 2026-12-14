@@ -18,15 +18,18 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     HYSTERIA(900, AppConfig.HYSTERIA),
     HTTP(10, AppConfig.HTTP),
 
-    // TaptapDNS replaces the MasterDnsVPN entry in place: same
-    // value 11 and same stored ProfileItem fields (mdns*), so
-    // existing entries migrate untouched. Profiles are stored
-    // as Gson JSON with the enum NAME, hence the alternate:
-    // "MASTERDNS" (written by older builds) still reads as this
-    // entry, while new saves write "TAPTAPDNS".
+    // Removed entry types (2026-12-15): TaptapDNS and the
+    // standalone Udp entry no longer exist in the app (no menu,
+    // editor, import or outbound). The enum values stay only so
+    // profiles stored by older builds still decode instead of
+    // crashing the list: a stored Udp Hysteria/ZiVPN entry
+    // migrates to HYSTERIA2 on decode (ProfileItem
+    // .migrateLegacyUdpHysteria), the rest stay listed for
+    // deletion. Profiles are stored as Gson JSON with the enum
+    // NAME, hence the MASTERDNS alternate.
     @SerializedName(value = "TAPTAPDNS", alternate = ["MASTERDNS"])
-    TAPTAPDNS(11, AppConfig.TAPTAPDNS_SCHEME),
-    UDP(12, AppConfig.UDP),
+    TAPTAPDNS(11, "taptapdns://"),
+    UDP(12, "udp://"),
     POLICYGROUP(101, AppConfig.CUSTOM),
     PROXYCHAIN(102, AppConfig.CUSTOM);
 

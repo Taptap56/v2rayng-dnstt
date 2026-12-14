@@ -96,138 +96,6 @@ object AppConfig {
     /** Protocol identifiers. */
     const val PROTOCOL_FREEDOM = "freedom"
 
-    /** TaptapDNS (native "taptapdns" outbound in the forked
-     * core; replaces the MasterDnsVPN entry — same stored
-     * profile fields and configType value 11, see EConfigType):
-     * a DNS tunnel to the entry's own domain, keyed by the
-     * entry's encryption key. The settings contract with the
-     * core is {"domain","key","method","resolvers","relay",
-     * "record_type","tuning"}, unchanged from the masterdns
-     * outbound; method values are the same encryption method
-     * ids: 0=NONE, 1=XOR, 2=ChaCha20, 3=AES-128-GCM,
-     * 4=AES-192-GCM, 5=AES-256-GCM. All six are offered by the
-     * editor; NONE needs no key. */
-    const val TAPTAPDNS = "taptapdns"
-
-    /** Udp entry engines (EConfigType.UDP): one standalone UDP
-     * entry, engine picked inside it. "mkcp" is VLESS over mKCP
-     * (UDP Custom style, no TLS); "hysteria" is the Hysteria2
-     * outbound; "zivpn" is ZiVPN-style Hysteria2 (salamander
-     * obfs + port-hopping range defaults) — ZiVPN is a
-     * Hysteria2 derivative, so its wire is the same hysteria
-     * outbound, only label/defaults differ. Stored in
-     * ProfileItem.udpEngine and in udp:// links as engine=. */
-    const val UDP_ENGINE_MKCP = "mkcp"
-    const val UDP_ENGINE_ZIVPN = "zivpn"
-    const val UDP_ENGINE_HYSTERIA = "hysteria"
-    const val UDP_ENGINE_TUIC = "tuic"
-    const val UDP_ENGINE_JUICITY = "juicity"
-    const val UDP_ENGINE_WIREGUARD = "wireguard"
-    const val UDP_ENGINE_AMNEZIAWG = "amneziawg"
-    const val UDP_ENGINE_OPENVPN = "openvpn"
-    const val UDP_DEFAULT_ENGINE = UDP_ENGINE_MKCP
-
-    /** mKCP defaults matching the chip-Udp / VPS server
-     * (mtu 1250, tti 20). */
-    const val UDP_MKCP_DEFAULT_MTU = 1250
-    const val UDP_MKCP_DEFAULT_TTI = 20
-
-    /** ZiVPN-style default port-hopping range, prefilled in
-     * the editor when ZiVPN is picked and mport is empty;
-     * fully editable, never forced on import. */
-    const val UDP_ZIVPN_DEFAULT_MPORT = "6000-19999"
-
-    /** Unknown/absent engine (older or hand-written link)
-     * becomes mKCP, the default engine. */
-    fun udpEngineOrDefault(v: String?): String =
-        when (v?.trim()?.lowercase()) {
-            UDP_ENGINE_ZIVPN -> UDP_ENGINE_ZIVPN
-            UDP_ENGINE_HYSTERIA, "hysteria2", "hy2" -> UDP_ENGINE_HYSTERIA
-            UDP_ENGINE_TUIC -> UDP_ENGINE_TUIC
-            UDP_ENGINE_JUICITY -> UDP_ENGINE_JUICITY
-            UDP_ENGINE_WIREGUARD, "wg" -> UDP_ENGINE_WIREGUARD
-            UDP_ENGINE_AMNEZIAWG, "awg" -> UDP_ENGINE_AMNEZIAWG
-            UDP_ENGINE_OPENVPN, "ovpn" -> UDP_ENGINE_OPENVPN
-            else -> UDP_ENGINE_MKCP
-        }
-    // Three resolvers by default (the trio proven with the
-    // predecessor entry). A single resolver made tunnel startup
-    // hostage to one anycast path on mobile networks.
-    const val TAPTAPDNS_DEFAULT_RESOLVERS = "1.1.1.1,1.0.0.1,8.8.8.8"
-    const val TAPTAPDNS_METHOD_NONE = 0
-    const val TAPTAPDNS_METHOD_XOR = 1
-    const val TAPTAPDNS_METHOD_CHACHA20 = 2
-    const val TAPTAPDNS_METHOD_AES128_GCM = 3
-    const val TAPTAPDNS_METHOD_AES192_GCM = 4
-    const val TAPTAPDNS_METHOD_AES256_GCM = 5
-    const val TAPTAPDNS_DEFAULT_METHOD = TAPTAPDNS_METHOD_CHACHA20
-
-    /** A stored/imported method outside the offered 0..5 range
-     * (including null from entries saved before a method was
-     * stored) becomes the ChaCha20 default instead of reaching
-     * the core. An explicit 0 stays NONE: the old MasterDnsVPN
-     * editor/importer never stored 0 (it normalized to
-     * ChaCha20), so a stored 0 can only be a deliberate NONE. */
-    fun taptapDnsMethodOrDefault(v: Int?): Int =
-        v?.takeIf { it in TAPTAPDNS_METHOD_NONE..TAPTAPDNS_METHOD_AES256_GCM }
-            ?: TAPTAPDNS_DEFAULT_METHOD
-
-    // Tunnel query record type. TXT (16) is filtered by some
-    // operators, so the default is HTTPS (65, "1FT2" like
-    // DNSTT); SVCB (64,
-    // "1F") is the other DNSTT-style option. The core maps
-    // 0/65 -> HTTPS, 64 -> SVCB, 16 -> TXT and rejects the rest.
-    const val TAPTAPDNS_RECORD_TXT = 16
-    const val TAPTAPDNS_RECORD_SVCB = 64
-    const val TAPTAPDNS_RECORD_HTTPS = 65
-    const val TAPTAPDNS_DEFAULT_RECORD_TYPE = TAPTAPDNS_RECORD_HTTPS
-
-    /** A stored/imported record type outside {16, 64, 65}
-     * (including null from pre-fix24 entries) becomes the HTTPS
-     * (1FT2) default instead of reaching the core, so old
-     * entries switch off TXT without being edited. */
-    fun taptapDnsRecordTypeOrDefault(v: Int?): Int =
-        v?.takeIf {
-            it == TAPTAPDNS_RECORD_TXT ||
-                it == TAPTAPDNS_RECORD_SVCB ||
-                it == TAPTAPDNS_RECORD_HTTPS
-        } ?: TAPTAPDNS_DEFAULT_RECORD_TYPE
-
-    /** MasterDnsVPN-era tuning keys. The TaptapDNS core ignores
-     * them all except "workers" — which it does honor, but with
-     * a far larger default (32) than the old range (2..8), so a
-     * carried-over workers=6 would silently slow the entry.
-     * Legacy tuning is therefore stripped on migration (stored
-     * MASTERDNS profile) and on masterdns:// import; new keys
-     * (fecdata, window, ...) and unknown keys are kept. */
-    val TAPTAPDNS_LEGACY_TUNING_KEYS = setOf(
-        "batch", "dup", "setupdup", "maxdown", "mindown", "maxup",
-        "workers", "ping", "nackgap", "nackrep", "nackdelay",
-        "rto", "strategy", "microburst"
-    )
-
-    /** Drops legacy MasterDnsVPN tuning keys from a
-     * "key=value;..." string; null when nothing remains, so
-     * the core defaults apply. */
-    fun taptapDnsSanitizeLegacyTuning(tuning: String?): String? =
-        tuning?.split(";")
-            ?.map { it.trim() }
-            ?.filter { segment ->
-                segment.isNotEmpty() &&
-                    segment.substringBefore("=").trim().lowercase() !in
-                    TAPTAPDNS_LEGACY_TUNING_KEYS
-            }
-            ?.joinToString(";")
-            ?.takeIf { it.isNotEmpty() }
-
-    /** True when stored profile JSON was written by a
-     * MasterDnsVPN-era build (enum name MASTERDNS, compact or
-     * pretty-printed). Such a profile migrates on decode: see
-     * ProfileItem.migrateLegacyTaptapDnsTuning. */
-    fun isLegacyTaptapDnsStoredJson(json: String): Boolean =
-        json.contains("\"configType\":\"MASTERDNS\"") ||
-            json.contains("\"configType\": \"MASTERDNS\"")
-
     /** Broadcast actions. */
     const val BROADCAST_ACTION_SERVICE = "$ANG_PACKAGE.action.service"
     const val BROADCAST_ACTION_ACTIVITY = "$ANG_PACKAGE.action.activity"
@@ -260,13 +128,12 @@ object AppConfig {
      * selected server's own settings at runtime; nothing is stored
      * here. */
     const val TAG_DNSTT = "dnstt"
-    /** Inner VLESS relay between a Udp Hysteria/ZiVPN outbound
-     * and the DNSTT outbound (fix37 udp-hysteria-dnstt): the
-     * Hysteria dial points its dialerProxy here, this relay
-     * carries the UDP packets as XUDP over its TCP stream, and
-     * its own dialerProxy is TAG_DNSTT. */
-    const val TAG_UDP_DNSTT_RELAY = "udp-dnstt-relay"
-    const val UDP_DNSTT_RELAY_DEFAULT_PORT = 5656
+    // Hysteria2 under DNSTT (2026-12-15): no relay outbound.
+    // The Hysteria2 outbound's dialerProxy is TAG_DNSTT itself;
+    // the core's DNSTT handler frames the QUIC/UDP packets
+    // (length-prefixed) over its TCP stream to the dedicated
+    // DNSTT backend, whose relay forwards them as UDP to the
+    // Hysteria2 server. No VLESS/VMess in this path.
     const val DNSTT_DEFAULT_RESOLVER = "1.1.1.1:53"
     // v7-fix11: 512 again (the fix8 value). fix10 set 64 =
     // QueueSize/2, the stock dnstt-client default, because 512
@@ -541,19 +408,16 @@ object AppConfig {
     const val SOCKS4 = "socks4://"
     const val SOCKS5 = "socks5://"
     const val SSH = "ssh://"
-    const val TAPTAPDNS_SCHEME = "$TAPTAPDNS://"
-
-    /** Pre-TaptapDNS share links: still accepted on import,
-     * producing the same TaptapDNS entry; never written. */
-    const val TAPTAPDNS_LEGACY_SCHEME = "masterdns://"
     const val HTTP = "http://"
     const val VLESS = "vless://"
     const val TROJAN = "trojan://"
     const val WIREGUARD = "wireguard://"
     const val TUIC = "tuic://"
     const val HYSTERIA = "hysteria://"
-    const val HYSTERIA2 = "hysteria2://"
-    const val UDP = "udp://"
+    // Copy links are written hy2://; hysteria2:// links still
+    // import (legacy alias in AngConfigManager).
+    const val HYSTERIA2 = "hy2://"
+    const val HYSTERIA2_LEGACY_SCHEME = "hysteria2://"
     const val HY2 = "hy2://"
     const val V2RAYNFMTS = "v2rayn://"
 

@@ -37,8 +37,6 @@ import com.v2ray.ang.ui.server.ServerCustomConfigActivity
 import com.v2ray.ang.ui.server.ServerGroupActivity
 import com.v2ray.ang.ui.server.ServerHttpActivity
 import com.v2ray.ang.ui.server.ServerHysteria2Activity
-import com.v2ray.ang.ui.server.ServerTaptapDnsActivity
-import com.v2ray.ang.ui.server.ServerUdpActivity
 import com.v2ray.ang.ui.server.ServerProxyChainActivity
 import com.v2ray.ang.ui.server.ServerShadowsocksActivity
 import com.v2ray.ang.ui.server.ServerSocksActivity
@@ -213,12 +211,10 @@ class MainActivity : HelperBaseComponentActivity() {
             EConfigType.SHADOWSOCKS.value -> Intent(this, ServerShadowsocksActivity::class.java)
             EConfigType.SOCKS.value -> Intent(this, ServerSocksActivity::class.java)
             EConfigType.SSH.value -> Intent(this, ServerSshActivity::class.java)
-            EConfigType.TAPTAPDNS.value -> Intent(this, ServerTaptapDnsActivity::class.java)
             EConfigType.HTTP.value -> Intent(this, ServerHttpActivity::class.java)
             EConfigType.TROJAN.value -> Intent(this, ServerTrojanActivity::class.java)
             EConfigType.WIREGUARD.value -> Intent(this, ServerWireguardActivity::class.java)
             EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
-            EConfigType.UDP.value -> Intent(this, ServerUdpActivity::class.java)
             else -> Intent(this, ServerHttpActivity::class.java).apply {
                 putExtra("createConfigType", createConfigType)
             }
@@ -259,6 +255,17 @@ class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun editServer(guid: String, profile: ProfileItem) {
+        // TaptapDNS and the standalone Udp entry were removed
+        // (2026-12-15): a stored entry of either type that did
+        // not migrate (Udp Hysteria/ZiVPN migrates to Hysteria2
+        // on decode) stays in the list for deletion, but has
+        // no editor anymore.
+        if (profile.configType == EConfigType.TAPTAPDNS ||
+            profile.configType == EConfigType.UDP
+        ) {
+            toast(R.string.toast_failure)
+            return
+        }
         val activityClass = when (profile.configType) {
             EConfigType.CUSTOM -> ServerCustomConfigActivity::class.java
             EConfigType.POLICYGROUP -> ServerGroupActivity::class.java
@@ -268,12 +275,10 @@ class MainActivity : HelperBaseComponentActivity() {
             EConfigType.SHADOWSOCKS -> ServerShadowsocksActivity::class.java
             EConfigType.SOCKS -> ServerSocksActivity::class.java
             EConfigType.SSH -> ServerSshActivity::class.java
-            EConfigType.TAPTAPDNS -> ServerTaptapDnsActivity::class.java
             EConfigType.HTTP -> ServerHttpActivity::class.java
             EConfigType.TROJAN -> ServerTrojanActivity::class.java
             EConfigType.WIREGUARD -> ServerWireguardActivity::class.java
             EConfigType.HYSTERIA2 -> ServerHysteria2Activity::class.java
-            EConfigType.UDP -> ServerUdpActivity::class.java
             else -> ServerHttpActivity::class.java
         }
         val intent = Intent(this, activityClass).apply {

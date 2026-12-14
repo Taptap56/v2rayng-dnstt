@@ -34,8 +34,6 @@ object CoreOutboundBuilder {
             EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.SSH -> toOutboundSsh(profileItem, operatorDnsForSshDnstt(profileItem))
-            EConfigType.TAPTAPDNS -> toOutboundTaptapDns(profileItem)
-            EConfigType.UDP -> toOutboundUdp(profileItem)
             else -> null
         }
 
@@ -58,7 +56,6 @@ object CoreOutboundBuilder {
                 || protocol.equals(EConfigType.HYSTERIA2.name, true)
                 || protocol.equals(EConfigType.HYSTERIA.name, true)
                 || protocol.equals(EConfigType.SSH.name, true)
-                || protocol.equals(AppConfig.TAPTAPDNS, true)
             ) {
                 muxEnabled = false
             } else if (outbound.streamSettings?.network == NetworkType.XHTTP.type) {
@@ -94,7 +91,6 @@ object CoreOutboundBuilder {
             EConfigType.SOCKS,
             EConfigType.HTTP,
             EConfigType.SSH,
-            EConfigType.TAPTAPDNS,
             EConfigType.TROJAN -> OutboundBean(
                 protocol = configType.name.lowercase(),
                 settings = OutboundBean.OutSettingsBean(),
@@ -199,43 +195,6 @@ object CoreOutboundBuilder {
                 dnsttRecordType = dnsttRecordTypeFor(profileItem)
             ),
             streamSettings = OutboundBean.StreamSettingsBean()
-        )
-    }
-
-    /**
-     * Builds the inner VLESS relay for a Udp Hysteria/ZiVPN
-     * entry riding under DNSTT (fix37 udp-hysteria-dnstt).
-     * DNSTT carries TCP streams only and Hysteria is UDP, so
-     * the Hysteria outbound dials through this relay
-     * (dialerProxy): the core turns the UDP destination into
-     * XUDP-over-TCP (mux), this relay's own dialerProxy is
-     * the DNSTT outbound, and the VLESS server at the far end
-     * of the tunnel dispatches the packets as UDP to the
-     * Hysteria server. Proven E2E from VPS1 2026-12-15
-     * (generate_204 204, app UDP DNS answered). Relay address
-     * blank = the entry's server, port null = 5656.
-     * Internal so the mapping is unit-testable.
-     */
-    internal fun createUdpDnsttRelayOutbound(profileItem: ProfileItem): OutboundBean {
-        return OutboundBean(
-            tag = AppConfig.TAG_UDP_DNSTT_RELAY,
-            protocol = EConfigType.VLESS.name.lowercase(),
-            settings = OutboundBean.OutSettingsBean(
-                address = profileItem.udpDnsttRelayAddress.nullIfBlank()
-                    ?: getServerAddress(profileItem),
-                port = profileItem.udpDnsttRelayPort
-                    ?: AppConfig.UDP_DNSTT_RELAY_DEFAULT_PORT,
-                id = profileItem.udpDnsttRelayUuid.orEmpty(),
-                encryption = "none",
-                level = AppConfig.DEFAULT_LEVEL
-            ),
-            streamSettings = OutboundBean.StreamSettingsBean(
-                network = NetworkType.TCP.type,
-                security = "none",
-                sockopt = OutboundBean.StreamSettingsBean.SockoptBean(
-                    dialerProxy = AppConfig.TAG_DNSTT
-                )
-            )
         )
     }
 
@@ -420,149 +379,6 @@ object CoreOutboundBuilder {
         }
 
         return outboundBean
-    }
-
-    /**
-     * Resolver list for the TaptapDNS outbound: the entry's
-     * comma-separated text split, trimmed, blanks dropped,
-     * duplicates removed (first wins); empty means the default
-     * resolver. Pure so the mapping stays unit-testable.
-     */
-    internal fun taptapDnsResolversFor(profileItem: ProfileItem): List<String> {
-        val parsed = profileItem.mdnsResolvers.orEmpty()
-            .split(Regex("[,;\\s]+"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-        return parsed.ifEmpty { AppConfig.TAPTAPDNS_DEFAULT_RESOLVERS.split(",") }
-    }
-
-    /**
-     * Builds the native TaptapDNS outbound (protocol
-     * "taptapdns" in the forked core). The settings contract is
-     * {"domain","key","method","resolvers","relay",
-     * "record_type", "tuning"}: method is
-     * the DATA_ENCRYPTION_METHOD id as a JSON number (default
-     * 2=ChaCha20), resolvers a list of resolver addresses,
-     * record_type the tunnel query type (65=HTTPS/1FT2 default,
-     * 64=SVCB/1F, 16=TXT; pre-fix24 entries have none stored
-     * and get 65). No
-     * transport/TLS stream settings — the tunnel is DNS queries
-     * to the resolvers. Internal (not private) so the settings
-     * mapping is unit-testable: convert() reads MMKV and cannot
-     * run on plain JVM tests.
-     */
-    internal fun toOutboundTaptapDns(profileItem: ProfileItem): OutboundBean? {
-        val outboundBean = createInitOutbound(EConfigType.TAPTAPDNS)
-
-        outboundBean?.settings?.let { settings ->
-            settings.domain = profileItem.mdnsDomain.nullIfBlank()
-                ?: profileItem.server.nullIfBlank()
-            settings.key = profileItem.mdnsKey?.trim().orEmpty()
-            settings.method = AppConfig.taptapDnsMethodOrDefault(profileItem.mdnsMethod)
-            settings.resolvers = taptapDnsResolversFor(profileItem)
-            settings.relay = profileItem.mdnsRelay?.trim().nullIfBlank()
-            settings.recordType =
-                AppConfig.taptapDnsRecordTypeOrDefault(profileItem.mdnsRecordType)
-            // fix25 tuning passes through untouched; the core
-            // parses, clamps and ignores unknown keys. Blank
-            // stays absent so the core defaults apply.
-            settings.tuning = profileItem.mdnsTuning?.trim().nullIfBlank()
-        }
-        outboundBean?.streamSettings = null
-
-        return outboundBean
-    }
-
-    /**
-     * Builds the standalone Udp entry's outbound by engine:
-     * mkcp = VLESS over mKCP (network kcp, mtu/tti/seed
-     * finalmask mkcp-legacy via populateTransportSettings,
-     * security none — the same wire as the chip Udp inside
-     * VLESS); hysteria and zivpn = the Hysteria2 outbound
-     * (password, TLS SNI/insecure, salamander obfs when
-     * obfsPassword is set, udphop when mport is set). ZiVPN is
-     * a Hysteria2 derivative, so zivpn differs only in label
-     * and editor defaults (obfs + port-hopping range), not on
-     * the wire. Works on a copy so the stored profile is not
-     * mutated (SlowDNS/Onering never stack on this entry).
-     * Internal so the engine mapping is unit-testable:
-     * convert() reads MMKV and cannot run on plain JVM tests.
-     */
-    internal fun toOutboundUdp(profileItem: ProfileItem): OutboundBean? {
-        val engine = profileItem.udpEngineOrDefault()
-        if (engine == AppConfig.UDP_ENGINE_TUIC || engine == AppConfig.UDP_ENGINE_JUICITY ||
-            engine == AppConfig.UDP_ENGINE_OPENVPN
-        ) {
-            // Native core outbounds (proxy/tuic, proxy/juicity,
-            // proxy/openvpn in the xray fork). password field
-            // carries "uuid:password" for TUIC/Juicity, plain
-            // password/user in params for OpenVPN.
-            val parts = profileItem.password.orEmpty().split(":", limit = 2)
-            return OutboundBean(
-                protocol = engine,
-                settings = OutboundBean.OutSettingsBean(
-                    address = getServerAddress(profileItem),
-                    port = profileItem.serverPort.orEmpty().toIntOrNull(),
-                    uuid = if (engine == AppConfig.UDP_ENGINE_OPENVPN) null else parts.getOrNull(0)?.nullIfBlank(),
-                    password = if (engine == AppConfig.UDP_ENGINE_OPENVPN) {
-                        profileItem.password.nullIfBlank()
-                    } else {
-                        parts.getOrNull(1)?.nullIfBlank()
-                    },
-                    sni = profileItem.sni.nullIfBlank(),
-                    pinnedPeerCertSha256 = profileItem.pinnedCA256.nullIfBlank(),
-                    params = profileItem.udpParams.nullIfBlank(),
-                )
-            )
-        }
-        return if (engine == AppConfig.UDP_ENGINE_WIREGUARD ||
-            engine == AppConfig.UDP_ENGINE_AMNEZIAWG
-        ) {
-            toOutboundWireguard(
-                profileItem.copy(dnsttEnabled = false, oneringEnabled = false, finalMask = null)
-            )?.also { outbound ->
-                // AmneziaWG obfuscation params ride flat in the
-                // wireguard settings (jc/jmin/jmax/s1/s2/h1-h4),
-                // parsed from the entry's udpParams string.
-                val kv = profileItem.udpParams.orEmpty().split(";")
-                    .mapNotNull { part ->
-                        val i = part.indexOf('=')
-                        if (i <= 0) null else part.substring(0, i).trim().lowercase() to
-                            part.substring(i + 1).trim().toLongOrNull()
-                    }.toMap()
-                outbound.settings?.let { s ->
-                    s.jc = kv["jc"]; s.jmin = kv["jmin"]; s.jmax = kv["jmax"]
-                    s.s1 = kv["s1"]; s.s2 = kv["s2"]
-                    s.h1 = kv["h1"]; s.h2 = kv["h2"]; s.h3 = kv["h3"]; s.h4 = kv["h4"]
-                }
-            }
-        } else if (profileItem.udpEngineOrDefault() == AppConfig.UDP_ENGINE_MKCP) {
-            toOutboundVless(
-                profileItem.copy(
-                    network = NetworkType.KCP.type,
-                    security = "",
-                    method = profileItem.method.nullIfBlank() ?: "none",
-                    flow = null,
-                    headerType = profileItem.headerType.nullIfBlank() ?: "none",
-                    kcpMtu = profileItem.kcpMtu ?: AppConfig.UDP_MKCP_DEFAULT_MTU,
-                    kcpTti = profileItem.kcpTti ?: AppConfig.UDP_MKCP_DEFAULT_TTI,
-                    dnsttEnabled = false,
-                    oneringEnabled = false,
-                    finalMask = null,
-                )
-            )
-        } else {
-            toOutboundHysteria2(
-                profileItem.copy(
-                    network = NetworkType.HYSTERIA.type,
-                    security = AppConfig.TLS,
-                    dnsttEnabled = false,
-                    oneringEnabled = false,
-                    finalMask = null,
-                )
-            )
-        }
     }
 
     private fun toOutboundWireguard(profileItem: ProfileItem): OutboundBean? {

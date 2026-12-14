@@ -7,9 +7,6 @@ import androidx.compose.runtime.setValue
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.DNSTT_DEFAULT_RECORD_TYPE
-import com.v2ray.ang.AppConfig.TAPTAPDNS_DEFAULT_METHOD
-import com.v2ray.ang.AppConfig.TAPTAPDNS_DEFAULT_RECORD_TYPE
-import com.v2ray.ang.AppConfig.TAPTAPDNS_DEFAULT_RESOLVERS
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_INTERVAL
 import com.v2ray.ang.AppConfig.PEMICU_DEFAULT_PORT
 import com.v2ray.ang.AppConfig.REALITY
@@ -17,8 +14,6 @@ import com.v2ray.ang.AppConfig.SSH_DEFAULT_SNI_VERSION
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_REMOTE_DNS
-import com.v2ray.ang.AppConfig.taptapDnsMethodOrDefault
-import com.v2ray.ang.AppConfig.taptapDnsRecordTypeOrDefault
 import com.v2ray.ang.AppConfig.normalizeDnsttRecordType
 import com.v2ray.ang.AppConfig.sanitizeDnsttTuning
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -99,19 +94,6 @@ class ServerUiState(
     sshSni: String = "",
     sshSniVersion: String = SSH_DEFAULT_SNI_VERSION,
     sshInsecure: Boolean = false,
-    mdnsDomain: String = "",
-    mdnsKey: String = "",
-    mdnsMethod: Int = TAPTAPDNS_DEFAULT_METHOD,
-    mdnsResolvers: String = TAPTAPDNS_DEFAULT_RESOLVERS,
-    mdnsRelay: String = "",
-    mdnsRecordType: Int = TAPTAPDNS_DEFAULT_RECORD_TYPE,
-    mdnsTuning: String = "",
-    mdnsBlockQuic: Boolean = true,
-    udpEngine: String = AppConfig.UDP_DEFAULT_ENGINE,
-    udpParams: String = "",
-    udpDnsttRelayUuid: String = "",
-    udpDnsttRelayAddress: String = "",
-    udpDnsttRelayPort: String = "",
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -185,19 +167,6 @@ class ServerUiState(
     var sshSni by mutableStateOf(sshSni)
     var sshSniVersion by mutableStateOf(sshSniVersion)
     var sshInsecure by mutableStateOf(sshInsecure)
-    var mdnsDomain by mutableStateOf(mdnsDomain)
-    var mdnsKey by mutableStateOf(mdnsKey)
-    var mdnsMethod by mutableStateOf(mdnsMethod)
-    var mdnsResolvers by mutableStateOf(mdnsResolvers)
-    var mdnsRelay by mutableStateOf(mdnsRelay)
-    var mdnsRecordType by mutableStateOf(mdnsRecordType)
-    var mdnsTuning by mutableStateOf(mdnsTuning)
-    var mdnsBlockQuic by mutableStateOf(mdnsBlockQuic)
-    var udpEngine by mutableStateOf(udpEngine)
-    var udpParams by mutableStateOf(udpParams)
-    var udpDnsttRelayUuid by mutableStateOf(udpDnsttRelayUuid)
-    var udpDnsttRelayAddress by mutableStateOf(udpDnsttRelayAddress)
-    var udpDnsttRelayPort by mutableStateOf(udpDnsttRelayPort)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -211,22 +180,15 @@ class ServerUiState(
         val isShadowsocks = configType == EConfigType.SHADOWSOCKS
         val isSocksOrHttp = configType == EConfigType.SOCKS || configType == EConfigType.HTTP
         val isSsh = configType == EConfigType.SSH
-        val isTaptapDns = configType == EConfigType.TAPTAPDNS
         val isWireguard = configType == EConfigType.WIREGUARD
         val isHysteria2 = configType == EConfigType.HYSTERIA2
-        val isUdp = configType == EConfigType.UDP
-        val udpEngineNorm = AppConfig.udpEngineOrDefault(udpEngine)
 
         return initialConfig.copy(
             configType = configType,
             remarks = remarks,
-            // TaptapDNS has no address/port fields of its own:
-            // the tunnel domain is mirrored into server with port
-            // 53 so the server list, description and duplicate
-            // detection stay meaningful.
-            server = if (isTaptapDns) mdnsDomain.trim() else address,
-            serverPort = if (isTaptapDns) "53" else port,
-            password = if (isTaptapDns) null else password,
+            server = address,
+            serverPort = port,
+            password = password,
             method = when {
                 isVmess || isShadowsocks -> method
                 isVless -> encryption
@@ -234,32 +196,23 @@ class ServerUiState(
             },
             flow = if (isVless) flow else null,
             username = if (isSocksOrHttp || isSsh) username else null,
-            secretKey = if (isWireguard || isUdp) secretKey.nullIfBlank() else null,
+            secretKey = if (isWireguard) secretKey.nullIfBlank() else null,
             publicKey = when {
-                isWireguard || isUdp -> publicKey.nullIfBlank()
+                isWireguard -> publicKey.nullIfBlank()
                 streamSecurity == REALITY -> publicKeyReality
                 else -> null
             },
-            preSharedKey = if (isWireguard || isUdp) preSharedKey.nullIfBlank() else null,
-            reserved = if (isWireguard || isUdp) reserved.nullIfBlank() else null,
-            localAddress = if (isWireguard || isUdp) localAddress.nullIfBlank() else null,
-            mtu = if (isWireguard || isUdp) mtu.toIntOrNull() else null,
-            remoteDNS = if (isWireguard || isUdp) remoteDNS.nullIfBlank() else null,
-            obfsPassword = if (isHysteria2 || isUdp) obfsPassword.nullIfBlank() else null,
-            portHopping = if (isHysteria2 || isUdp) portHopping.nullIfBlank() else null,
-            portHoppingInterval = if (isHysteria2 || isUdp) portHoppingInterval.nullIfBlank() else null,
-            bandwidthDown = if (isHysteria2 || isUdp) bandwidthDown.nullIfBlank() else null,
-            bandwidthUp = if (isHysteria2 || isUdp) bandwidthUp.nullIfBlank() else null,
-            network = if (isUdp) {
-                when (udpEngineNorm) {
-                    AppConfig.UDP_ENGINE_MKCP -> NetworkType.KCP.type
-                    AppConfig.UDP_ENGINE_WIREGUARD, AppConfig.UDP_ENGINE_AMNEZIAWG,
-                    AppConfig.UDP_ENGINE_OPENVPN -> "udp"
-                    else -> NetworkType.HYSTERIA.type
-                }
-            } else {
-                network
-            },
+            preSharedKey = if (isWireguard) preSharedKey.nullIfBlank() else null,
+            reserved = if (isWireguard) reserved.nullIfBlank() else null,
+            localAddress = if (isWireguard) localAddress.nullIfBlank() else null,
+            mtu = if (isWireguard) mtu.toIntOrNull() else null,
+            remoteDNS = if (isWireguard) remoteDNS.nullIfBlank() else null,
+            obfsPassword = if (isHysteria2) obfsPassword.nullIfBlank() else null,
+            portHopping = if (isHysteria2) portHopping.nullIfBlank() else null,
+            portHoppingInterval = if (isHysteria2) portHoppingInterval.nullIfBlank() else null,
+            bandwidthDown = if (isHysteria2) bandwidthDown.nullIfBlank() else null,
+            bandwidthUp = if (isHysteria2) bandwidthUp.nullIfBlank() else null,
+            network = if (isHysteria2) NetworkType.HYSTERIA.type else network,
             headerType = headerType,
             mode = mode.nullIfBlank(),
             xhttpMode = xhttpMode.nullIfBlank(),
@@ -277,15 +230,7 @@ class ServerUiState(
             } else {
                 null
             },
-            security = if (isUdp) {
-                when (udpEngineNorm) {
-                    AppConfig.UDP_ENGINE_MKCP, AppConfig.UDP_ENGINE_WIREGUARD,
-                    AppConfig.UDP_ENGINE_AMNEZIAWG, AppConfig.UDP_ENGINE_OPENVPN -> ""
-                    else -> AppConfig.TLS
-                }
-            } else {
-                streamSecurity
-            },
+            security = if (isHysteria2) AppConfig.TLS else streamSecurity,
             sni = sni,
             insecure = allowInsecure,
             fingerPrint = fingerPrint,
@@ -343,23 +288,14 @@ class ServerUiState(
             sshSni = if (isSsh) sshSni.nullIfBlank() else null,
             sshSniVersion = if (isSsh) sshSniVersion.ifBlank { SSH_DEFAULT_SNI_VERSION } else null,
             sshInsecure = if (isSsh) sshInsecure else null,
-            mdnsDomain = if (isTaptapDns) mdnsDomain.trim().nullIfBlank() else null,
-            mdnsKey = if (isTaptapDns) mdnsKey.trim().nullIfBlank() else null,
-            mdnsMethod = if (isTaptapDns) taptapDnsMethodOrDefault(mdnsMethod) else null,
-            mdnsResolvers = if (isTaptapDns) mdnsResolvers.trim().nullIfBlank() else null,
-            mdnsRelay = if (isTaptapDns) mdnsRelay.trim().nullIfBlank() else null,
-            mdnsRecordType = if (isTaptapDns) {
-                taptapDnsRecordTypeOrDefault(mdnsRecordType)
-            } else {
-                null
-            },
-            mdnsTuning = if (isTaptapDns) mdnsTuning.trim().nullIfBlank() else null,
-            mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null,
-            udpEngine = if (isUdp) udpEngineNorm else null,
-            udpParams = if (isUdp) udpParams.nullIfBlank() else null,
-            udpDnsttRelayUuid = if (isUdp) udpDnsttRelayUuid.nullIfBlank() else null,
-            udpDnsttRelayAddress = if (isUdp) udpDnsttRelayAddress.nullIfBlank() else null,
-            udpDnsttRelayPort = if (isUdp) udpDnsttRelayPort.toIntOrNull() else null
+            // Legacy TaptapDNS/Udp fields are cleared on save:
+            // those entry types no longer exist.
+            mdnsDomain = null, mdnsKey = null, mdnsMethod = null,
+            mdnsResolvers = null, mdnsRelay = null, mdnsRecordType = null,
+            mdnsTuning = null, mdnsBlockQuic = null,
+            udpEngine = null, udpParams = null,
+            udpDnsttRelayUuid = null, udpDnsttRelayAddress = null,
+            udpDnsttRelayPort = null
         )
     }
 
@@ -370,17 +306,8 @@ class ServerUiState(
             ServerUiState(
                 configType = initialConfig.configType,
                 remarks = initialConfig.remarks,
-                address = initialConfig.server
-                    ?: if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                        initialConfig.mdnsDomain ?: ""
-                    } else {
-                        ""
-                    },
-                port = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    "53"
-                } else {
-                    initialConfig.serverPort ?: DEFAULT_PORT.toString()
-                },
+                address = initialConfig.server ?: "",
+                port = initialConfig.serverPort ?: DEFAULT_PORT.toString(),
                 password = initialConfig.password ?: "",
                 method = initialConfig.method ?: "",
                 flow = initialConfig.flow ?: "",
@@ -409,18 +336,8 @@ class ServerUiState(
                 xhttpExtra = initialConfig.xhttpExtra ?: "",
                 finalMask = initialConfig.finalMask ?: "",
                 seed = initialConfig.seed ?: "",
-                kcpMtu = initialConfig.kcpMtu?.toString()
-                    ?: if (initialConfig.configType == EConfigType.UDP) {
-                        AppConfig.UDP_MKCP_DEFAULT_MTU.toString()
-                    } else {
-                        ""
-                    },
-                kcpTti = initialConfig.kcpTti?.toString()
-                    ?: if (initialConfig.configType == EConfigType.UDP) {
-                        AppConfig.UDP_MKCP_DEFAULT_TTI.toString()
-                    } else {
-                        ""
-                    },
+                kcpMtu = initialConfig.kcpMtu?.toString() ?: "",
+                kcpTti = initialConfig.kcpTti?.toString() ?: "",
                 browserDialerMode = initialConfig.browserDialerMode ?: "",
                 streamSecurity = initialConfig.security ?: "",
                 sni = initialConfig.sni ?: "",
@@ -470,58 +387,6 @@ class ServerUiState(
                 sshSniVersion = initialConfig.sshSniVersion?.takeIf { it.isNotBlank() }
                     ?: SSH_DEFAULT_SNI_VERSION,
                 sshInsecure = initialConfig.sshInsecure == true,
-                // TaptapDNS fields only load for that type, so
-                // opening another protocol never materializes them;
-                // the domain falls back to the mirrored server.
-                mdnsDomain = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    initialConfig.mdnsDomain ?: initialConfig.server ?: ""
-                } else {
-                    ""
-                },
-                mdnsKey = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    initialConfig.mdnsKey ?: ""
-                } else {
-                    ""
-                },
-                mdnsMethod = taptapDnsMethodOrDefault(initialConfig.mdnsMethod),
-                mdnsResolvers = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    initialConfig.mdnsResolvers?.takeIf { it.isNotBlank() }
-                        ?: TAPTAPDNS_DEFAULT_RESOLVERS
-                } else {
-                    TAPTAPDNS_DEFAULT_RESOLVERS
-                },
-                mdnsRelay = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    initialConfig.mdnsRelay ?: ""
-                } else {
-                    ""
-                },
-                // Pre-fix24 entries have no record type stored:
-                // they open (and save) as the HTTPS/1FT2 default.
-                mdnsRecordType = taptapDnsRecordTypeOrDefault(
-                    initialConfig.mdnsRecordType
-                ),
-                mdnsTuning = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    initialConfig.mdnsTuning ?: ""
-                } else {
-                    ""
-                },
-                // Null (pre-fix26 entry) opens as ON; only an
-                // explicit opt-out shows off. Other types keep
-                // the default and never materialize the field.
-                mdnsBlockQuic = if (initialConfig.configType == EConfigType.TAPTAPDNS) {
-                    initialConfig.isTaptapDnsBlockQuic()
-                } else {
-                    true
-                },
-                udpEngine = if (initialConfig.configType == EConfigType.UDP) {
-                    initialConfig.udpEngineOrDefault()
-                } else {
-                    AppConfig.UDP_DEFAULT_ENGINE
-                },
-                udpParams = initialConfig.udpParams ?: "",
-                udpDnsttRelayUuid = initialConfig.udpDnsttRelayUuid ?: "",
-                udpDnsttRelayAddress = initialConfig.udpDnsttRelayAddress ?: "",
-                udpDnsttRelayPort = initialConfig.udpDnsttRelayPort?.toString() ?: ""
             )
 
         fun from(
@@ -532,12 +397,7 @@ class ServerUiState(
             save = { JsonUtil.toJson(it.toProfileItem(ProfileItem.create(it.configType))) },
             restore = { saved ->
                 JsonUtil.fromJsonSafe(saved, ProfileItem::class.java)?.let {
-                    // Saved state from a MasterDnsVPN-era build:
-                    // same legacy tuning migration as storage.
-                    if (AppConfig.isLegacyTaptapDnsStoredJson(saved)) {
-                        it.migrateLegacyTaptapDnsTuning()
-                    }
-                    fromProfileItem(it)
+                    fromProfileItem(it.migrateLegacyUdpHysteria())
                 }
             }
         )

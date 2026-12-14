@@ -42,15 +42,8 @@ internal fun buildServerRowUiModel(
 private fun serverProtocolDescription(profile: ProfileItem): String {
     if (profile.configType.isComplexType()) return profile.configType.name
     val parts = mutableListOf(profile.configType.name)
-    if (profile.configType == EConfigType.UDP) {
-        // The engine is the meaningful transport here
-        // (UDP / mkcp, UDP / zivpn / tls, ...).
-        parts.add(profile.udpEngineOrDefault())
-    }
     profile.network?.let { network ->
-        if (profile.configType != EConfigType.UDP &&
-            network.isNotBlank() && !network.equals("tcp", ignoreCase = true)
-        ) {
+        if (network.isNotBlank() && !network.equals("tcp", ignoreCase = true)) {
             parts.add(network)
         }
     }

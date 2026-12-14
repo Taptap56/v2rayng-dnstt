@@ -438,8 +438,8 @@ abstract class BaseServerActivity : BaseComponentActivity() {
             { state.dnsttTuning = it },
             placeholder = stringResource(R.string.server_hint_dnstt_tuning),
         )
-        // fix37: block QUIC (UDP/443) for this SlowDNS entry,
-        // like the TaptapDNS toggle. On by default, including
+        // fix37: block QUIC (UDP/443) for this SlowDNS entry.
+        // On by default, including
         // older entries; QUIC over the tunnel stalls, blocking
         // it forces TCP fallback (YouTube).
         SettingsSwitchItem(
@@ -495,9 +495,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
      * section (SshMethodFields) — a "Xray method" label plus a FlowRow
      * of FilterChips. The labels are protocol names, so they are not
      * localized. SlowDNS is the DNSTT tunnel (same name as the SSH
-     * SlowDNS layer); Udp is mKCP (network=kcp, UDP Custom
-     * style, mutually exclusive with SlowDNS); Onering is
-     * the bug-domain ClientHello. No
+     * SlowDNS layer); Onering is the bug-domain ClientHello. No
      * Payload chip: xray-core has no custom-payload engine (the WS
      * handshake is standard), so Payload is SSH-only.
      */
@@ -519,40 +517,8 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 selected = state.dnsttEnabled,
                 onClick = {
                     state.dnsttEnabled = !state.dnsttEnabled
-                    // SlowDNS and Udp (mKCP) are alternative
-                    // transports: enabling SlowDNS drops mKCP
-                    // back to plain TCP.
-                    if (state.dnsttEnabled &&
-                        state.network == NetworkType.KCP.type
-                    ) {
-                        state.network = NetworkType.TCP.type
-                    }
                 },
                 label = { Text("SlowDNS") }
-            )
-            FilterChip(
-                selected = state.network == NetworkType.KCP.type,
-                onClick = {
-                    if (state.network == NetworkType.KCP.type) {
-                        state.network = NetworkType.TCP.type
-                    } else {
-                        // Udp = VLESS/VMess over mKCP (UDP Custom
-                        // style): data wrapped in UDP to the
-                        // server. Defaults match the VPS2 server
-                        // (mtu 1250, tti 20); seed/port stay as
-                        // filled/imported. No TLS on mKCP, and
-                        // SlowDNS (DNSTT) cannot stack on it.
-                        state.network = NetworkType.KCP.type
-                        state.dnsttEnabled = false
-                        state.streamSecurity = ""
-                        if (state.kcpMtu.isBlank()) state.kcpMtu = "1250"
-                        if (state.kcpTti.isBlank()) state.kcpTti = "20"
-                        if (state.headerType.isBlank()) {
-                            state.headerType = "none"
-                        }
-                    }
-                },
-                label = { Text("Udp") }
             )
             FilterChip(
                 selected = state.oneringEnabled,
@@ -615,8 +581,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
 
             if (config.configType == EConfigType.TROJAN ||
                 config.configType == EConfigType.SHADOWSOCKS ||
-                config.configType == EConfigType.HYSTERIA2 ||
-                config.configType == EConfigType.UDP
+                config.configType == EConfigType.HYSTERIA2
             ) {
                 return false
             }

@@ -206,8 +206,8 @@ object CoreConfigManager {
         configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
 
         // Block QUIC (UDP/443) ahead of every user rule, on
-        // unless the entry opted out: TaptapDNS (fix26) and
-        // SlowDNS/DNSTT entries (fix37, xray or SSH). QUIC
+        // unless the entry opted out: SlowDNS/DNSTT entries
+        // (fix37, xray or SSH). QUIC
         // through the UDP relay hits head-of-line blocking on
         // the slow pull-based tunnel and stalls (YouTube
         // spinning); for DNSTT it would ride the relay inside
@@ -217,10 +217,8 @@ object CoreConfigManager {
         // the tunnel carries far better. Other entries get no
         // extra rule, byte-identical to before.
         val primaryProfile = primaryResolvedOutbound.profile
-        if ((primaryProfile.configType == EConfigType.TAPTAPDNS &&
-                primaryProfile.isTaptapDnsBlockQuic()) ||
-            ((primaryProfile.isDnsttEnabled() || primaryProfile.isSshSlowDns()) &&
-                primaryProfile.isDnsttBlockQuic())
+        if ((primaryProfile.isDnsttEnabled() || primaryProfile.isSshSlowDns()) &&
+            primaryProfile.isDnsttBlockQuic()
         ) {
             v2rayConfig.routing.rules.add(
                 0,
@@ -328,21 +326,10 @@ object CoreConfigManager {
         // the native "dnstt" outbound in the core instead of directly.
         // Only the primary is wired: the DNSTT outbound carries that
         // server's NS/pubkey/resolver/record-type.
-        if (prepend && profile.isUdpDnstt()) {
-            // Udp Hysteria/ZiVPN under DNSTT: Hysteria is UDP
-            // and DNSTT is TCP-only, so the chain is
-            // hysteria -> VLESS relay (XUDP over TCP) -> dnstt.
-            // The relay outbound carries dialerProxy=dnstt;
-            // attachDnsttDialerProxy adds the dnstt outbound
-            // and re-points the relay at it (same tag).
-            val relay = CoreOutboundBuilder.createUdpDnsttRelayOutbound(profile)
-            attachDnsttDialerProxy(relay, profile, v2rayConfig, existingTags)
-            if (relay.tag !in existingTags) {
-                v2rayConfig.outbounds.add(relay)
-                existingTags.add(relay.tag)
-            }
-            outbound.ensureSockopt().dialerProxy = relay.tag
-        } else if (prepend && profile.isDnsttEnabled()) {
+        if (prepend && profile.isDnsttEnabled()) {
+            // Includes Hysteria2 under DNSTT: its dialerProxy is
+            // the DNSTT outbound itself and the core frames the
+            // QUIC/UDP packets over the DNSTT stream (no relay).
             attachDnsttDialerProxy(outbound, profile, v2rayConfig, existingTags)
         }
         if (prepend) {

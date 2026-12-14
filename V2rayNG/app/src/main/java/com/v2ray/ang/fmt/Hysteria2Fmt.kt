@@ -31,12 +31,27 @@ object Hysteria2Fmt : FmtBase() {
         if (!uri.rawQuery.isNullOrEmpty()) {
             val queryParam = getQueryParam(uri)
 
+            // Reads sni/insecure/alpn plus the slowdns_* DNSTT
+            // section (absent in a plain hy2 link = DNSTT off,
+            // exactly as before). No relay keys: DNSTT goes
+            // directly to this Hysteria2 server.
             getItemFormQuery(config, queryParam)
 
-            config.security = queryParam["security"] ?: AppConfig.TLS
+            config.security = AppConfig.TLS
+            config.network = NetworkType.HYSTERIA.type
             config.obfsPassword = queryParam["obfs-password"]
             config.portHopping = queryParam["mport"]
-            config.pinnedCA256 = queryParam["pinSHA256"]
+            config.portHoppingInterval =
+                queryParam["hop-interval"] ?: queryParam["hopInterval"]
+            config.bandwidthUp = queryParam["up"]
+            config.bandwidthDown = queryParam["down"]
+            config.pinnedCA256 = queryParam["pinSHA256"] ?: queryParam["pcs"]
+            // A pinned fingerprint replaces allowInsecure
+            // (removed in Xray 26.2.6+): drop insecure so
+            // neither the core nor the launcher warning sees it.
+            if (!config.pinnedCA256.isNullOrBlank()) {
+                config.insecure = false
+            }
 
         }
 
@@ -52,10 +67,11 @@ object Hysteria2Fmt : FmtBase() {
     fun toUri(config: ProfileItem): String {
         val dicQuery = HashMap<String, String>()
 
-        config.security.let { if (it != null) dicQuery["security"] = it }
         config.sni?.nullIfBlank()?.let { dicQuery["sni"] = it }
         config.alpn?.nullIfBlank()?.let { dicQuery["alpn"] = it }
-        config.insecure.let { dicQuery["insecure"] = if (it == true) "1" else "0" }
+        if (config.pinnedCA256.isNullOrBlank()) {
+            config.insecure.let { dicQuery["insecure"] = if (it == true) "1" else "0" }
+        }
 
         if (config.obfsPassword.isNotNullEmpty()) {
             dicQuery["obfs"] = "salamander"
@@ -64,9 +80,16 @@ object Hysteria2Fmt : FmtBase() {
         if (config.portHopping.isNotNullEmpty()) {
             dicQuery["mport"] = config.portHopping.orEmpty()
         }
+        config.portHoppingInterval?.nullIfBlank()?.let { dicQuery["hop-interval"] = it }
+        config.bandwidthUp?.nullIfBlank()?.let { dicQuery["up"] = it }
+        config.bandwidthDown?.nullIfBlank()?.let { dicQuery["down"] = it }
         if (config.pinnedCA256.isNotNullEmpty()) {
             dicQuery["pinSHA256"] = config.pinnedCA256.orEmpty()
         }
+        // DNSTT section: written only when on (putSlowdnsQuery
+        // gates on isDnsttEnabled), so a plain Hysteria2 link
+        // carries no slowdns_* keys. Type is written th/ts.
+        putSlowdnsQuery(dicQuery, config)
 
         return toUri(config, config.password, dicQuery)
     }

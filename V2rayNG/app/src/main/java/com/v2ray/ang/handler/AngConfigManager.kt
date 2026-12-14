@@ -15,12 +15,10 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
-import com.v2ray.ang.fmt.TaptapDnsFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
 import com.v2ray.ang.fmt.SshFmt
 import com.v2ray.ang.fmt.TrojanFmt
-import com.v2ray.ang.fmt.UdpFmt
 import com.v2ray.ang.fmt.V2rayNFmt
 import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
@@ -53,11 +51,8 @@ object AngConfigManager {
             EConfigType.WIREGUARD.protocolScheme to WireguardFmt::parse,
             EConfigType.HYSTERIA2.protocolScheme to Hysteria2Fmt::parse,
             AppConfig.HY2 to Hysteria2Fmt::parse,
+            AppConfig.HYSTERIA2_LEGACY_SCHEME to Hysteria2Fmt::parse,
             EConfigType.SSH.protocolScheme to SshFmt::parse,
-            EConfigType.TAPTAPDNS.protocolScheme to TaptapDnsFmt::parse,
-            // Legacy MasterDnsVPN links import as TaptapDNS.
-            AppConfig.TAPTAPDNS_LEGACY_SCHEME to TaptapDnsFmt::parse,
-            EConfigType.UDP.protocolScheme to UdpFmt::parse,
         )
     }
 
@@ -164,6 +159,12 @@ object AngConfigManager {
     private fun shareConfig(guid: String): String {
         try {
             val config = MmkvManager.decodeServerConfig(guid) ?: return ""
+            // Removed entry types have no share link anymore.
+            if (config.configType == EConfigType.TAPTAPDNS ||
+                config.configType == EConfigType.UDP
+            ) {
+                return ""
+            }
 
             return config.configType.protocolScheme + when (config.configType) {
                 EConfigType.VMESS -> VmessFmt.toUri(config)
@@ -174,8 +175,6 @@ object AngConfigManager {
                 EConfigType.WIREGUARD -> WireguardFmt.toUri(config)
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
                 EConfigType.SSH -> SshFmt.toUri(config)
-                EConfigType.TAPTAPDNS -> TaptapDnsFmt.toUri(config)
-                EConfigType.UDP -> UdpFmt.toUri(config)
                 else -> {}
             }
         } catch (e: Exception) {

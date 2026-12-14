@@ -30,6 +30,14 @@ class ServerHysteria2Activity : BaseServerActivity() {
         ) {
             CommonBasicFields(uiState)
             Hysteria2ProtocolFields(uiState)
+            // DNSTT under Hysteria2 (2026-12-15): the SlowDNS
+            // section below the Hysteria2 fields. On = the
+            // QUIC/UDP packets are framed by the core over the
+            // DNSTT stream directly to the Hysteria2 server on
+            // VPS2 (no relay account, no VLESS), so UDP can
+            // pass the DNS/edukasi path; the speed ceiling
+            // stays DNSTT's. Off = direct Hysteria2, as before.
+            DnsttFields(uiState)
 
         }
     }
@@ -40,6 +48,12 @@ class ServerHysteria2Activity : BaseServerActivity() {
         }
         if (config.security.isNullOrBlank()) {
             config.security = AppConfig.TLS
+        }
+        // DNSTT under Hysteria2 needs NS + pubkey. Without
+        // them the tunnel cannot be built, so refuse the save
+        // instead of silently dialing direct.
+        if (config.dnsttEnabled == true && !config.isHysteria2Dnstt()) {
+            return false
         }
         return true
     }

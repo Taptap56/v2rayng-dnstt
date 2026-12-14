@@ -173,7 +173,8 @@ data class ProfileItem(
     var sshSniVersion: String? = null,
     var sshInsecure: Boolean? = null,
 
-    // TaptapDNS: only used by EConfigType.TAPTAPDNS. The field
+    // Legacy TaptapDNS fields (entry removed 2026-12-15; kept
+    // only so stored profiles still decode). The field
     // names keep their mdns* spelling from the MasterDnsVPN
     // entry this replaces: they are the stored Gson keys, so
     // renaming them would orphan every saved entry. mdnsDomain
@@ -215,8 +216,9 @@ data class ProfileItem(
     // pulls far better. Only an explicit false disables it.
     var mdnsBlockQuic: Boolean? = null,
 
-    // Udp entry engine: only used by EConfigType.UDP
-    // ("mkcp" / "zivpn" / "hysteria", AppConfig.UDP_ENGINE_*).
+    // Legacy Udp entry engine (entry removed 2026-12-15; kept
+    // only so stored profiles decode and Hysteria/ZiVPN ones
+    // migrate to HYSTERIA2, see migrateLegacyUdpHysteria).
     // Everything else reuses the existing fields: password is
     // the VLESS UUID (mkcp) or the auth password
     // (zivpn/hysteria), seed/kcpMtu/kcpTti/headerType are the
@@ -230,56 +232,14 @@ data class ProfileItem(
     // AmneziaWG jc/jmin/jmax/s1/s2/h1-h4, OpenVPN
     // proto/cipher/auth/user/pass). Null in older configs.
     var udpParams: String? = null,
-    // Udp Hysteria/ZiVPN under DNSTT (fix37 udp-hysteria-dnstt):
-    // the DNSTT section under the Hysteria fields reuses the
-    // dnstt* fields above; these carry the inner VLESS relay
-    // that wraps the Hysteria UDP packets (XUDP over TCP) so
-    // they can ride the TCP-only DNSTT tunnel:
-    // app -> Hysteria2 -> VLESS relay (dialerProxy dnstt) ->
-    // DNSTT -> VLESS server -> UDP to the Hysteria server.
-    // Relay address blank = the entry's own server address,
-    // relay port null = 5656 (the SlowDNS inner port).
-    // New fields only: absent in older configs (null).
+    // Legacy inner-relay fields of the removed Udp
+    // Hysteria+DNSTT entry. Nothing reads them anymore (DNSTT
+    // goes directly to the Hysteria2 server); kept only so
+    // stored profiles still decode. Migration nulls them.
     var udpDnsttRelayUuid: String? = null,
     var udpDnsttRelayAddress: String? = null,
     var udpDnsttRelayPort: Int? = null,
 ) {
-
-    /** True when this is a TaptapDNS entry with the domain it
-     * needs, an offered encryption method, and a key unless
-     * the method is NONE (0), which needs none. A null method
-     * is the legacy unset value and means the ChaCha20
-     * default, so it still needs a key. */
-    fun isTaptapDnsValid(): Boolean =
-        configType == EConfigType.TAPTAPDNS &&
-            !mdnsDomain.isNullOrBlank() &&
-            (mdnsMethod == AppConfig.TAPTAPDNS_METHOD_NONE ||
-                !mdnsKey.isNullOrBlank()) &&
-            (mdnsMethod == null || mdnsMethod in 0..5) &&
-            (mdnsRecordType == null ||
-                mdnsRecordType == 16 || mdnsRecordType == 64 || mdnsRecordType == 65)
-
-    /** True when QUIC (UDP/443) should be blocked for this
-     * TaptapDNS entry: on unless explicitly turned off, so
-     * entries saved before the toggle existed are covered. */
-    fun isTaptapDnsBlockQuic(): Boolean = mdnsBlockQuic != false
-
-    /** Migration for a profile stored by a MasterDnsVPN-era
-     * build: strip legacy tuning keys (see
-     * AppConfig.TAPTAPDNS_LEGACY_TUNING_KEYS) so an old
-     * workers=6 cannot slow the TaptapDNS core, whose workers
-     * default is 32. Applied on decode; the cleaned value is
-     * what the outbound, editor and share link see, and it
-     * persists on the next save (which also rewrites the enum
-     * name to TAPTAPDNS, so this runs only until then). */
-    fun migrateLegacyTaptapDnsTuning() {
-        if (configType == EConfigType.TAPTAPDNS) {
-            mdnsTuning = AppConfig.taptapDnsSanitizeLegacyTuning(mdnsTuning)
-        }
-    }
-
-    /** Effective Udp engine (mKCP when unset/unknown). */
-    fun udpEngineOrDefault(): String = AppConfig.udpEngineOrDefault(udpEngine)
 
     /** True when QUIC (UDP/443) should be blocked for this
      * SlowDNS entry: on unless explicitly turned off, so
@@ -290,14 +250,41 @@ data class ProfileItem(
     fun isDnsttEnabled(): Boolean =
         dnsttEnabled == true && !dnsttNS.isNullOrBlank() && !dnsttPubkey.isNullOrBlank()
 
-    /** True when this Udp entry's Hysteria/ZiVPN engine rides
-     * under DNSTT: SlowDNS section on with NS/pubkey, plus the
-     * inner VLESS relay UUID that wraps the UDP packets. */
-    fun isUdpDnstt(): Boolean =
-        configType == EConfigType.UDP &&
-            (udpEngineOrDefault() == AppConfig.UDP_ENGINE_HYSTERIA ||
-                udpEngineOrDefault() == AppConfig.UDP_ENGINE_ZIVPN) &&
-            isDnsttEnabled() && !udpDnsttRelayUuid.isNullOrBlank()
+    /** True when this Hysteria2 entry rides under DNSTT:
+     * SlowDNS section on with NS/pubkey. The core frames the
+     * QUIC/UDP packets over the DNSTT stream directly; there
+     * is no relay account in between. */
+    fun isHysteria2Dnstt(): Boolean =
+        configType == EConfigType.HYSTERIA2 && isDnsttEnabled()
+
+    /** Migration for a profile stored by a build with the
+     * standalone Udp entry: its Hysteria/ZiVPN engines were
+     * Hysteria2 on the wire, so the entry becomes a built-in
+     * Hysteria2 entry with every field (auth, obfs, hopping,
+     * bandwidth, SNI, pin, DNSTT section) kept as-is. The
+     * legacy relay fields are dropped: DNSTT now goes
+     * directly to the Hysteria2 server. Other Udp engines and
+     * TaptapDNS entries return unchanged (listed, no editor,
+     * no outbound). Applied on decode; persists on next save. */
+    fun migrateLegacyUdpHysteria(): ProfileItem {
+        if (configType != EConfigType.UDP) return this
+        val engine = udpEngine?.trim()?.lowercase()
+        if (engine != "hysteria" && engine != "hysteria2" &&
+            engine != "hy2" && engine != "zivpn"
+        ) {
+            return this
+        }
+        return copy(
+            configType = EConfigType.HYSTERIA2,
+            network = "hysteria",
+            security = AppConfig.TLS,
+            udpEngine = null,
+            udpParams = null,
+            udpDnsttRelayUuid = null,
+            udpDnsttRelayAddress = null,
+            udpDnsttRelayPort = null
+        )
+    }
 
     /**
      * True when this is an SSH server dialed through a DNSTT (SlowDNS)
