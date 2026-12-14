@@ -53,7 +53,7 @@ class ServerUdpActivity : BaseServerActivity() {
             FormDropdownField(
                 stringResource(R.string.server_lab_udp_engine),
                 udpEngineLabel(uiState.udpEngine),
-                listOf("mKCP", "ZiVPN", "Hysteria"),
+                listOf("mKCP", "ZiVPN", "Hysteria", "TUIC", "Juicity", "WireGuard", "AmneziaWG", "OpenVPN"),
                 { label ->
                     uiState.udpEngine = udpEngineValue(label)
                     // ZiVPN gaya: port-hopping range prefilled
@@ -75,6 +75,10 @@ class ServerUdpActivity : BaseServerActivity() {
             )
             when (AppConfig.udpEngineOrDefault(uiState.udpEngine)) {
                 AppConfig.UDP_ENGINE_MKCP -> MkcpFields(uiState, fieldOptions)
+                AppConfig.UDP_ENGINE_WIREGUARD, AppConfig.UDP_ENGINE_AMNEZIAWG ->
+                    WireguardFields(uiState, isAmnezia = uiState.udpEngine == AppConfig.UDP_ENGINE_AMNEZIAWG)
+                AppConfig.UDP_ENGINE_TUIC, AppConfig.UDP_ENGINE_JUICITY,
+                AppConfig.UDP_ENGINE_OPENVPN -> ParamsFields(uiState)
                 else -> HysteriaFields(
                     uiState,
                     isZivpn = uiState.udpEngine == AppConfig.UDP_ENGINE_ZIVPN
@@ -84,9 +88,19 @@ class ServerUdpActivity : BaseServerActivity() {
     }
 
     override fun validateProtocolConfig(config: ProfileItem): Boolean {
-        // UUID (mKCP) / password (ZiVPN, Hysteria) is required;
-        // BaseServerActivity flags the field, this is the gate.
-        if (config.password.isNullOrBlank()) {
+        // UUID (mKCP) / password (ZiVPN, Hysteria, TUIC,
+        // Juicity) is required; WireGuard/AmneziaWG need keys,
+        // OpenVPN carries its account in udpParams.
+        val engine = config.udpEngineOrDefault()
+        if (engine == AppConfig.UDP_ENGINE_WIREGUARD ||
+            engine == AppConfig.UDP_ENGINE_AMNEZIAWG
+        ) {
+            if (config.secretKey.isNullOrBlank() || config.publicKey.isNullOrBlank()) {
+                return false
+            }
+        } else if (engine != AppConfig.UDP_ENGINE_OPENVPN &&
+            config.password.isNullOrBlank()
+        ) {
             return false
         }
         config.udpEngine = config.udpEngineOrDefault()
@@ -123,6 +137,50 @@ class ServerUdpActivity : BaseServerActivity() {
             state.headerType.ifBlank { "none" },
             fieldOptions.kcpHeaderOptions,
             { state.headerType = it }
+        )
+    }
+
+    @Composable
+    private fun WireguardFields(state: ServerUiState, isAmnezia: Boolean) {
+        FormTextField(stringResource(R.string.server_lab_secret_key), state.secretKey, { state.secretKey = it })
+        FormTextField(stringResource(R.string.server_lab_public_key), state.publicKey, { state.publicKey = it })
+        FormTextField(stringResource(R.string.server_lab_preshared_key), state.preSharedKey, { state.preSharedKey = it })
+        FormTextField(stringResource(R.string.server_lab_local_address), state.localAddress, { state.localAddress = it })
+        FormTextField(
+            label = stringResource(R.string.server_lab_local_mtu),
+            value = state.mtu,
+            onValueChange = { state.mtu = it },
+            keyboardType = KeyboardType.Number
+        )
+        if (isAmnezia) {
+            FormTextField(
+                stringResource(R.string.server_lab_udp_params),
+                state.udpParams,
+                { state.udpParams = it },
+                placeholder = "jc=4;jmin=40;jmax=70;s1=0;s2=0;h1=1;h2=2;h3=3;h4=4"
+            )
+        }
+    }
+
+    @Composable
+    private fun ParamsFields(state: ServerUiState) {
+        FormTextField(
+            label = stringResource(R.string.server_lab_id3),
+            value = state.password,
+            onValueChange = { state.password = it },
+            isError = state.isPasswordError
+        )
+        FormTextField(stringResource(R.string.server_lab_sni), state.sni, { state.sni = it })
+        FormTextField(
+            stringResource(R.string.server_lab_pinned_ca256),
+            state.pinnedCA256,
+            { state.pinnedCA256 = it }
+        )
+        FormTextField(
+            stringResource(R.string.server_lab_udp_params),
+            state.udpParams,
+            { state.udpParams = it },
+            placeholder = "congestion=bbr;alpn=h3"
         )
     }
 
@@ -179,6 +237,16 @@ class ServerUdpActivity : BaseServerActivity() {
             state.sni,
             { state.sni = it }
         )
+        // Xray 26.2.6+ removed allowInsecure: a self-signed
+        // ZiVPN/Hysteria server must pin its certificate
+        // fingerprint here (pinSHA256 in the udp:// link),
+        // otherwise the core refuses the outbound and the
+        // launcher shows the unencrypted-node warning.
+        FormTextField(
+            stringResource(R.string.server_lab_pinned_ca256),
+            state.pinnedCA256,
+            { state.pinnedCA256 = it }
+        )
     }
 }
 
@@ -186,6 +254,11 @@ class ServerUdpActivity : BaseServerActivity() {
 internal fun udpEngineValue(label: String): String = when (label) {
     "ZiVPN" -> AppConfig.UDP_ENGINE_ZIVPN
     "Hysteria" -> AppConfig.UDP_ENGINE_HYSTERIA
+    "TUIC" -> AppConfig.UDP_ENGINE_TUIC
+    "Juicity" -> AppConfig.UDP_ENGINE_JUICITY
+    "WireGuard" -> AppConfig.UDP_ENGINE_WIREGUARD
+    "AmneziaWG" -> AppConfig.UDP_ENGINE_AMNEZIAWG
+    "OpenVPN" -> AppConfig.UDP_ENGINE_OPENVPN
     else -> AppConfig.UDP_ENGINE_MKCP
 }
 
@@ -194,5 +267,10 @@ internal fun udpEngineLabel(engine: String): String =
     when (AppConfig.udpEngineOrDefault(engine)) {
         AppConfig.UDP_ENGINE_ZIVPN -> "ZiVPN"
         AppConfig.UDP_ENGINE_HYSTERIA -> "Hysteria"
+        AppConfig.UDP_ENGINE_TUIC -> "TUIC"
+        AppConfig.UDP_ENGINE_JUICITY -> "Juicity"
+        AppConfig.UDP_ENGINE_WIREGUARD -> "WireGuard"
+        AppConfig.UDP_ENGINE_AMNEZIAWG -> "AmneziaWG"
+        AppConfig.UDP_ENGINE_OPENVPN -> "OpenVPN"
         else -> "mKCP"
     }

@@ -108,6 +108,7 @@ class ServerUiState(
     mdnsTuning: String = "",
     mdnsBlockQuic: Boolean = true,
     udpEngine: String = AppConfig.UDP_DEFAULT_ENGINE,
+    udpParams: String = "",
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -190,6 +191,7 @@ class ServerUiState(
     var mdnsTuning by mutableStateOf(mdnsTuning)
     var mdnsBlockQuic by mutableStateOf(mdnsBlockQuic)
     var udpEngine by mutableStateOf(udpEngine)
+    var udpParams by mutableStateOf(udpParams)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -226,27 +228,28 @@ class ServerUiState(
             },
             flow = if (isVless) flow else null,
             username = if (isSocksOrHttp || isSsh) username else null,
-            secretKey = if (isWireguard) secretKey else null,
+            secretKey = if (isWireguard || isUdp) secretKey.nullIfBlank() else null,
             publicKey = when {
-                isWireguard -> publicKey
+                isWireguard || isUdp -> publicKey.nullIfBlank()
                 streamSecurity == REALITY -> publicKeyReality
                 else -> null
             },
-            preSharedKey = if (isWireguard) preSharedKey else null,
-            reserved = if (isWireguard) reserved else null,
-            localAddress = if (isWireguard) localAddress else null,
-            mtu = if (isWireguard) mtu.toIntOrNull() else null,
-            remoteDNS = if (isWireguard) remoteDNS else null,
+            preSharedKey = if (isWireguard || isUdp) preSharedKey.nullIfBlank() else null,
+            reserved = if (isWireguard || isUdp) reserved.nullIfBlank() else null,
+            localAddress = if (isWireguard || isUdp) localAddress.nullIfBlank() else null,
+            mtu = if (isWireguard || isUdp) mtu.toIntOrNull() else null,
+            remoteDNS = if (isWireguard || isUdp) remoteDNS.nullIfBlank() else null,
             obfsPassword = if (isHysteria2 || isUdp) obfsPassword.nullIfBlank() else null,
             portHopping = if (isHysteria2 || isUdp) portHopping.nullIfBlank() else null,
             portHoppingInterval = if (isHysteria2 || isUdp) portHoppingInterval.nullIfBlank() else null,
             bandwidthDown = if (isHysteria2 || isUdp) bandwidthDown.nullIfBlank() else null,
             bandwidthUp = if (isHysteria2 || isUdp) bandwidthUp.nullIfBlank() else null,
             network = if (isUdp) {
-                if (udpEngineNorm == AppConfig.UDP_ENGINE_MKCP) {
-                    NetworkType.KCP.type
-                } else {
-                    NetworkType.HYSTERIA.type
+                when (udpEngineNorm) {
+                    AppConfig.UDP_ENGINE_MKCP -> NetworkType.KCP.type
+                    AppConfig.UDP_ENGINE_WIREGUARD, AppConfig.UDP_ENGINE_AMNEZIAWG,
+                    AppConfig.UDP_ENGINE_OPENVPN -> "udp"
+                    else -> NetworkType.HYSTERIA.type
                 }
             } else {
                 network
@@ -269,7 +272,11 @@ class ServerUiState(
                 null
             },
             security = if (isUdp) {
-                if (udpEngineNorm == AppConfig.UDP_ENGINE_MKCP) "" else AppConfig.TLS
+                when (udpEngineNorm) {
+                    AppConfig.UDP_ENGINE_MKCP, AppConfig.UDP_ENGINE_WIREGUARD,
+                    AppConfig.UDP_ENGINE_AMNEZIAWG, AppConfig.UDP_ENGINE_OPENVPN -> ""
+                    else -> AppConfig.TLS
+                }
             } else {
                 streamSecurity
             },
@@ -342,7 +349,8 @@ class ServerUiState(
             },
             mdnsTuning = if (isTaptapDns) mdnsTuning.trim().nullIfBlank() else null,
             mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null,
-            udpEngine = if (isUdp) udpEngineNorm else null
+            udpEngine = if (isUdp) udpEngineNorm else null,
+            udpParams = if (isUdp) udpParams.nullIfBlank() else null
         )
     }
 
@@ -500,7 +508,8 @@ class ServerUiState(
                     initialConfig.udpEngineOrDefault()
                 } else {
                     AppConfig.UDP_DEFAULT_ENGINE
-                }
+                },
+                udpParams = initialConfig.udpParams ?: ""
             )
 
         fun from(

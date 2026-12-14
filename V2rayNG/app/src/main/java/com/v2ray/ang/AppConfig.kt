@@ -120,6 +120,11 @@ object AppConfig {
     const val UDP_ENGINE_MKCP = "mkcp"
     const val UDP_ENGINE_ZIVPN = "zivpn"
     const val UDP_ENGINE_HYSTERIA = "hysteria"
+    const val UDP_ENGINE_TUIC = "tuic"
+    const val UDP_ENGINE_JUICITY = "juicity"
+    const val UDP_ENGINE_WIREGUARD = "wireguard"
+    const val UDP_ENGINE_AMNEZIAWG = "amneziawg"
+    const val UDP_ENGINE_OPENVPN = "openvpn"
     const val UDP_DEFAULT_ENGINE = UDP_ENGINE_MKCP
 
     /** mKCP defaults matching the chip-Udp / VPS server
@@ -138,6 +143,11 @@ object AppConfig {
         when (v?.trim()?.lowercase()) {
             UDP_ENGINE_ZIVPN -> UDP_ENGINE_ZIVPN
             UDP_ENGINE_HYSTERIA, "hysteria2", "hy2" -> UDP_ENGINE_HYSTERIA
+            UDP_ENGINE_TUIC -> UDP_ENGINE_TUIC
+            UDP_ENGINE_JUICITY -> UDP_ENGINE_JUICITY
+            UDP_ENGINE_WIREGUARD, "wg" -> UDP_ENGINE_WIREGUARD
+            UDP_ENGINE_AMNEZIAWG, "awg" -> UDP_ENGINE_AMNEZIAWG
+            UDP_ENGINE_OPENVPN, "ovpn" -> UDP_ENGINE_OPENVPN
             else -> UDP_ENGINE_MKCP
         }
     // Three resolvers by default (the trio proven with the

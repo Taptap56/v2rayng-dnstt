@@ -225,6 +225,11 @@ data class ProfileItem(
     // New field only: absent in older configs, which Gson
     // reads as null (no other type reads it).
     var udpEngine: String? = null,
+    // udpParams: extra per-engine settings for the Udp entry
+    // as "key=value;key=value" (TUIC/Juicity congestion+alpn,
+    // AmneziaWG jc/jmin/jmax/s1/s2/h1-h4, OpenVPN
+    // proto/cipher/auth/user/pass). Null in older configs.
+    var udpParams: String? = null,
 ) {
 
     /** True when this is a TaptapDNS entry with the domain it

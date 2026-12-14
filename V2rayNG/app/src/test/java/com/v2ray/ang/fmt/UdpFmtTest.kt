@@ -99,4 +99,34 @@ class UdpFmtTest {
         )
         assertNull(UdpFmt.parse("udp://uuid@example.com:36712#x").seed)
     }
+
+    @Test
+    fun pinnedFingerprintDropsInsecure() {
+        val fp = "1c2f145e83f88c4c5c68748dd02800e269a3c49ae20f33eb8813854b188d6539"
+        val link = "udp://secret@example.com:36714?engine=zivpn" +
+            "&sni=udp.example.com&insecure=1&pinSHA256=$fp#udp-zivpn"
+        val profile = UdpFmt.parse(link)
+        assertEquals(fp, profile.pinnedCA256)
+        assertEquals(false, profile.insecure)
+        val uri = UdpFmt.toUri(profile)
+        assertTrue(uri.contains("pinSHA256=$fp"))
+        assertTrue(!uri.contains("insecure"))
+    }
+
+    @Test
+    fun wireguardRoundTrip() {
+        val link = "udp://x@example.com:36715?engine=wireguard" +
+            "&secretKey=SK&publicKey=PK&preSharedKey=PSK" +
+            "&address=10.7.0.2%2F32&wgmtu=1280#udp-wg"
+        val profile = UdpFmt.parse(link)
+        assertEquals(AppConfig.UDP_ENGINE_WIREGUARD, profile.udpEngine)
+        assertEquals("SK", profile.secretKey)
+        assertEquals("PK", profile.publicKey)
+        assertEquals("10.7.0.2/32", profile.localAddress)
+        assertEquals(1280, profile.mtu)
+        val again = roundTrip(link)
+        assertEquals(profile.secretKey, again.secretKey)
+        assertEquals(profile.publicKey, again.publicKey)
+        assertEquals(profile.localAddress, again.localAddress)
+    }
 }

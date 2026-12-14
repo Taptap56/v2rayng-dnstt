@@ -64,7 +64,23 @@ object UdpFmt : FmtBase() {
         config.portHoppingInterval = (queryParam["hop-interval"] ?: queryParam["hopInterval"]).nullIfBlank()
         config.bandwidthUp = queryParam["up"].nullIfBlank()
         config.bandwidthDown = queryParam["down"].nullIfBlank()
-        config.pinnedCA256 = queryParam["pinSHA256"].nullIfBlank()
+        config.pinnedCA256 = (queryParam["pinSHA256"] ?: queryParam["pcs"]).nullIfBlank()
+        // A pinned fingerprint replaces allowInsecure (removed
+        // in Xray 26.2.6+): drop insecure so neither the core
+        // nor the launcher warning sees it.
+        if (!config.pinnedCA256.isNullOrBlank()) {
+            config.insecure = false
+        }
+
+        // WireGuard / AmneziaWG keys (wireguard:// keys) and
+        // the generic per-engine params string.
+        config.secretKey = queryParam["secretKey"].nullIfBlank()
+        config.publicKey = queryParam["publicKey"].nullIfBlank()
+        config.preSharedKey = queryParam["preSharedKey"].nullIfBlank()
+        config.localAddress = queryParam["address"].nullIfBlank()
+        config.mtu = queryParam["wgmtu"]?.toIntOrNull()
+        config.reserved = queryParam["reserved"].nullIfBlank()
+        config.udpParams = queryParam["params"].nullIfBlank()
 
         applyEngineTransport(config)
         return config
@@ -73,12 +89,20 @@ object UdpFmt : FmtBase() {
     /** Network/security follow the engine: mKCP is plain UDP
      * (no TLS), Hysteria/ZiVPN are hysteria + TLS. */
     fun applyEngineTransport(config: ProfileItem) {
-        if (config.udpEngineOrDefault() == AppConfig.UDP_ENGINE_MKCP) {
-            config.network = NetworkType.KCP.type
-            config.security = ""
-        } else {
-            config.network = NetworkType.HYSTERIA.type
-            config.security = AppConfig.TLS
+        when (config.udpEngineOrDefault()) {
+            AppConfig.UDP_ENGINE_MKCP -> {
+                config.network = NetworkType.KCP.type
+                config.security = ""
+            }
+            AppConfig.UDP_ENGINE_WIREGUARD, AppConfig.UDP_ENGINE_AMNEZIAWG,
+            AppConfig.UDP_ENGINE_OPENVPN -> {
+                config.network = "udp"
+                config.security = ""
+            }
+            else -> {
+                config.network = NetworkType.HYSTERIA.type
+                config.security = AppConfig.TLS
+            }
         }
     }
 
@@ -94,7 +118,9 @@ object UdpFmt : FmtBase() {
         }
 
         config.sni?.nullIfBlank()?.let { dicQuery["sni"] = it }
-        config.insecure?.let { dicQuery["insecure"] = if (it) "1" else "0" }
+        if (config.pinnedCA256.isNullOrBlank()) {
+            config.insecure?.let { dicQuery["insecure"] = if (it) "1" else "0" }
+        }
         if (config.obfsPassword.isNotNullEmpty()) {
             dicQuery["obfs"] = "salamander"
             dicQuery["obfs-password"] = config.obfsPassword.orEmpty()
@@ -104,6 +130,13 @@ object UdpFmt : FmtBase() {
         config.bandwidthUp?.nullIfBlank()?.let { dicQuery["up"] = it }
         config.bandwidthDown?.nullIfBlank()?.let { dicQuery["down"] = it }
         config.pinnedCA256?.nullIfBlank()?.let { dicQuery["pinSHA256"] = it }
+        config.secretKey?.nullIfBlank()?.let { dicQuery["secretKey"] = it }
+        config.publicKey?.nullIfBlank()?.let { dicQuery["publicKey"] = it }
+        config.preSharedKey?.nullIfBlank()?.let { dicQuery["preSharedKey"] = it }
+        config.localAddress?.nullIfBlank()?.let { dicQuery["address"] = it }
+        config.mtu?.let { dicQuery["wgmtu"] = it.toString() }
+        config.reserved?.nullIfBlank()?.let { dicQuery["reserved"] = it }
+        config.udpParams?.nullIfBlank()?.let { dicQuery["params"] = it }
 
         return toUri(config, config.password, dicQuery)
     }

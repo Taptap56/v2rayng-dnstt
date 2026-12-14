@@ -137,6 +137,21 @@ data class V2rayConfig(
             var reserved: List<Int>? = null,
             var mtu: Int? = null,
             var remoteDNS: List<String>? = null,
+            /*Udp entry TUIC/Juicity/OpenVPN/AmneziaWG*/
+            var uuid: String? = null,
+            var pinnedPeerCertSha256: String? = null,
+            var congestion: String? = null,
+            var alpn: String? = null,
+            var params: String? = null,
+            var jc: Long? = null,
+            var jmin: Long? = null,
+            var jmax: Long? = null,
+            var s1: Long? = null,
+            var s2: Long? = null,
+            var h1: Long? = null,
+            var h2: Long? = null,
+            var h3: Long? = null,
+            var h4: Long? = null,
         ) {
             data class WireGuardBean(
                 var publicKey: String = "",

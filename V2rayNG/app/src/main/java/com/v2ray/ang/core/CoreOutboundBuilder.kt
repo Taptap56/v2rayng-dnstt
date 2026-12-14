@@ -453,7 +453,54 @@ object CoreOutboundBuilder {
      * convert() reads MMKV and cannot run on plain JVM tests.
      */
     internal fun toOutboundUdp(profileItem: ProfileItem): OutboundBean? {
-        return if (profileItem.udpEngineOrDefault() == AppConfig.UDP_ENGINE_MKCP) {
+        val engine = profileItem.udpEngineOrDefault()
+        if (engine == AppConfig.UDP_ENGINE_TUIC || engine == AppConfig.UDP_ENGINE_JUICITY ||
+            engine == AppConfig.UDP_ENGINE_OPENVPN
+        ) {
+            // Native core outbounds (proxy/tuic, proxy/juicity,
+            // proxy/openvpn in the xray fork). password field
+            // carries "uuid:password" for TUIC/Juicity, plain
+            // password/user in params for OpenVPN.
+            val parts = profileItem.password.orEmpty().split(":", limit = 2)
+            return OutboundBean(
+                protocol = engine,
+                settings = OutboundBean.OutSettingsBean(
+                    address = getServerAddress(profileItem),
+                    port = profileItem.serverPort.orEmpty().toIntOrNull(),
+                    uuid = if (engine == AppConfig.UDP_ENGINE_OPENVPN) null else parts.getOrNull(0)?.nullIfBlank(),
+                    password = if (engine == AppConfig.UDP_ENGINE_OPENVPN) {
+                        profileItem.password.nullIfBlank()
+                    } else {
+                        parts.getOrNull(1)?.nullIfBlank()
+                    },
+                    sni = profileItem.sni.nullIfBlank(),
+                    pinnedPeerCertSha256 = profileItem.pinnedCA256.nullIfBlank(),
+                    params = profileItem.udpParams.nullIfBlank(),
+                )
+            )
+        }
+        return if (engine == AppConfig.UDP_ENGINE_WIREGUARD ||
+            engine == AppConfig.UDP_ENGINE_AMNEZIAWG
+        ) {
+            toOutboundWireguard(
+                profileItem.copy(dnsttEnabled = false, oneringEnabled = false, finalMask = null)
+            )?.also { outbound ->
+                // AmneziaWG obfuscation params ride flat in the
+                // wireguard settings (jc/jmin/jmax/s1/s2/h1-h4),
+                // parsed from the entry's udpParams string.
+                val kv = profileItem.udpParams.orEmpty().split(";")
+                    .mapNotNull { part ->
+                        val i = part.indexOf('=')
+                        if (i <= 0) null else part.substring(0, i).trim().lowercase() to
+                            part.substring(i + 1).trim().toLongOrNull()
+                    }.toMap()
+                outbound.settings?.let { s ->
+                    s.jc = kv["jc"]; s.jmin = kv["jmin"]; s.jmax = kv["jmax"]
+                    s.s1 = kv["s1"]; s.s2 = kv["s2"]
+                    s.h1 = kv["h1"]; s.h2 = kv["h2"]; s.h3 = kv["h3"]; s.h4 = kv["h4"]
+                }
+            }
+        } else if (profileItem.udpEngineOrDefault() == AppConfig.UDP_ENGINE_MKCP) {
             toOutboundVless(
                 profileItem.copy(
                     network = NetworkType.KCP.type,
