@@ -143,7 +143,8 @@ jobs:
           --tests "com.v2ray.ang.ui.server.ServerUiStateTaptapDnsTest" \
           --tests "com.v2ray.ang.fmt.UdpFmtTest" \
           --tests "com.v2ray.ang.core.UdpTest" \
-          --tests "com.v2ray.ang.ui.server.ServerUiStateUdpTest"
+          --tests "com.v2ray.ang.ui.server.ServerUiStateUdpTest" \
+          --tests "com.v2ray.ang.fmt.Hysteria2FmtTest"
 
     - name: Decode release keystore (stable signing, v6)
       env:
