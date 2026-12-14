@@ -202,6 +202,43 @@ object CoreOutboundBuilder {
         )
     }
 
+    /**
+     * Builds the inner VLESS relay for a Udp Hysteria/ZiVPN
+     * entry riding under DNSTT (fix37 udp-hysteria-dnstt).
+     * DNSTT carries TCP streams only and Hysteria is UDP, so
+     * the Hysteria outbound dials through this relay
+     * (dialerProxy): the core turns the UDP destination into
+     * XUDP-over-TCP (mux), this relay's own dialerProxy is
+     * the DNSTT outbound, and the VLESS server at the far end
+     * of the tunnel dispatches the packets as UDP to the
+     * Hysteria server. Proven E2E from VPS1 2026-12-15
+     * (generate_204 204, app UDP DNS answered). Relay address
+     * blank = the entry's server, port null = 5656.
+     * Internal so the mapping is unit-testable.
+     */
+    internal fun createUdpDnsttRelayOutbound(profileItem: ProfileItem): OutboundBean {
+        return OutboundBean(
+            tag = AppConfig.TAG_UDP_DNSTT_RELAY,
+            protocol = EConfigType.VLESS.name.lowercase(),
+            settings = OutboundBean.OutSettingsBean(
+                address = profileItem.udpDnsttRelayAddress.nullIfBlank()
+                    ?: getServerAddress(profileItem),
+                port = profileItem.udpDnsttRelayPort
+                    ?: AppConfig.UDP_DNSTT_RELAY_DEFAULT_PORT,
+                id = profileItem.udpDnsttRelayUuid.orEmpty(),
+                encryption = "none",
+                level = AppConfig.DEFAULT_LEVEL
+            ),
+            streamSettings = OutboundBean.StreamSettingsBean(
+                network = NetworkType.TCP.type,
+                security = "none",
+                sockopt = OutboundBean.StreamSettingsBean.SockoptBean(
+                    dialerProxy = AppConfig.TAG_DNSTT
+                )
+            )
+        )
+    }
+
     // ── Per-protocol builders — implementations are identical to each *Fmt.toOutbound ──
 
     private fun toOutboundVmess(profileItem: ProfileItem): OutboundBean? {

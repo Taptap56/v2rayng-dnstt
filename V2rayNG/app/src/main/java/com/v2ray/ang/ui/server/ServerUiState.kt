@@ -109,6 +109,9 @@ class ServerUiState(
     mdnsBlockQuic: Boolean = true,
     udpEngine: String = AppConfig.UDP_DEFAULT_ENGINE,
     udpParams: String = "",
+    udpDnsttRelayUuid: String = "",
+    udpDnsttRelayAddress: String = "",
+    udpDnsttRelayPort: String = "",
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -192,6 +195,9 @@ class ServerUiState(
     var mdnsBlockQuic by mutableStateOf(mdnsBlockQuic)
     var udpEngine by mutableStateOf(udpEngine)
     var udpParams by mutableStateOf(udpParams)
+    var udpDnsttRelayUuid by mutableStateOf(udpDnsttRelayUuid)
+    var udpDnsttRelayAddress by mutableStateOf(udpDnsttRelayAddress)
+    var udpDnsttRelayPort by mutableStateOf(udpDnsttRelayPort)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -350,7 +356,10 @@ class ServerUiState(
             mdnsTuning = if (isTaptapDns) mdnsTuning.trim().nullIfBlank() else null,
             mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null,
             udpEngine = if (isUdp) udpEngineNorm else null,
-            udpParams = if (isUdp) udpParams.nullIfBlank() else null
+            udpParams = if (isUdp) udpParams.nullIfBlank() else null,
+            udpDnsttRelayUuid = if (isUdp) udpDnsttRelayUuid.nullIfBlank() else null,
+            udpDnsttRelayAddress = if (isUdp) udpDnsttRelayAddress.nullIfBlank() else null,
+            udpDnsttRelayPort = if (isUdp) udpDnsttRelayPort.toIntOrNull() else null
         )
     }
 
@@ -509,7 +518,10 @@ class ServerUiState(
                 } else {
                     AppConfig.UDP_DEFAULT_ENGINE
                 },
-                udpParams = initialConfig.udpParams ?: ""
+                udpParams = initialConfig.udpParams ?: "",
+                udpDnsttRelayUuid = initialConfig.udpDnsttRelayUuid ?: "",
+                udpDnsttRelayAddress = initialConfig.udpDnsttRelayAddress ?: "",
+                udpDnsttRelayPort = initialConfig.udpDnsttRelayPort?.toString() ?: ""
             )
 
         fun from(

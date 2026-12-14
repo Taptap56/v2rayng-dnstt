@@ -72,6 +72,38 @@ class UdpTest {
     }
 
     @Test
+    fun udpDnsttRelayIsVlessThroughDnstt() {
+        val profile = udpProfile(AppConfig.UDP_ENGINE_HYSTERIA).copy(
+            dnsttEnabled = true,
+            dnsttNS = "mdns2.example.com",
+            dnsttPubkey = "ab".repeat(32),
+            udpDnsttRelayUuid = "11111111-2222-3333-4444-555555555555",
+        )
+        assertTrue(profile.isUdpDnstt())
+        val relay = CoreOutboundBuilder.createUdpDnsttRelayOutbound(profile)
+        assertEquals(AppConfig.TAG_UDP_DNSTT_RELAY, relay.tag)
+        assertEquals("vless", relay.protocol)
+        // Relay address blank = the entry's own server.
+        assertEquals("203.0.113.10", relay.settings?.address)
+        assertEquals(
+            AppConfig.UDP_DNSTT_RELAY_DEFAULT_PORT, relay.settings?.port
+        )
+        assertEquals(
+            "11111111-2222-3333-4444-555555555555", relay.settings?.id
+        )
+        assertEquals("none", relay.settings?.encryption)
+        assertEquals("tcp", relay.streamSettings?.network)
+        assertEquals(
+            AppConfig.TAG_DNSTT, relay.streamSettings?.sockopt?.dialerProxy
+        )
+        // The Hysteria outbound itself is unchanged (the
+        // dialerProxy chain is attached by CoreConfigManager).
+        val hy = CoreOutboundBuilder.toOutboundUdp(profile)!!
+        assertEquals("hysteria", hy.protocol)
+        assertNull(hy.streamSettings?.sockopt?.dialerProxy)
+    }
+
+    @Test
     fun storedProfileIsNotMutated() {
         val profile = udpProfile(AppConfig.UDP_ENGINE_MKCP)
         CoreOutboundBuilder.toOutboundUdp(profile)

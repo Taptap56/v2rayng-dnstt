@@ -328,7 +328,21 @@ object CoreConfigManager {
         // the native "dnstt" outbound in the core instead of directly.
         // Only the primary is wired: the DNSTT outbound carries that
         // server's NS/pubkey/resolver/record-type.
-        if (prepend && profile.isDnsttEnabled()) {
+        if (prepend && profile.isUdpDnstt()) {
+            // Udp Hysteria/ZiVPN under DNSTT: Hysteria is UDP
+            // and DNSTT is TCP-only, so the chain is
+            // hysteria -> VLESS relay (XUDP over TCP) -> dnstt.
+            // The relay outbound carries dialerProxy=dnstt;
+            // attachDnsttDialerProxy adds the dnstt outbound
+            // and re-points the relay at it (same tag).
+            val relay = CoreOutboundBuilder.createUdpDnsttRelayOutbound(profile)
+            attachDnsttDialerProxy(relay, profile, v2rayConfig, existingTags)
+            if (relay.tag !in existingTags) {
+                v2rayConfig.outbounds.add(relay)
+                existingTags.add(relay.tag)
+            }
+            outbound.ensureSockopt().dialerProxy = relay.tag
+        } else if (prepend && profile.isDnsttEnabled()) {
             attachDnsttDialerProxy(outbound, profile, v2rayConfig, existingTags)
         }
         if (prepend) {

@@ -260,6 +260,13 @@ object AppConfig {
      * selected server's own settings at runtime; nothing is stored
      * here. */
     const val TAG_DNSTT = "dnstt"
+    /** Inner VLESS relay between a Udp Hysteria/ZiVPN outbound
+     * and the DNSTT outbound (fix37 udp-hysteria-dnstt): the
+     * Hysteria dial points its dialerProxy here, this relay
+     * carries the UDP packets as XUDP over its TCP stream, and
+     * its own dialerProxy is TAG_DNSTT. */
+    const val TAG_UDP_DNSTT_RELAY = "udp-dnstt-relay"
+    const val UDP_DNSTT_RELAY_DEFAULT_PORT = 5656
     const val DNSTT_DEFAULT_RESOLVER = "1.1.1.1:53"
     // v7-fix11: 512 again (the fix8 value). fix10 set 64 =
     // QueueSize/2, the stock dnstt-client default, because 512

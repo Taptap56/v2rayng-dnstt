@@ -82,6 +82,18 @@ object UdpFmt : FmtBase() {
         config.reserved = queryParam["reserved"].nullIfBlank()
         config.udpParams = queryParam["params"].nullIfBlank()
 
+        // DNSTT under Hysteria/ZiVPN (fix37 udp-hysteria-dnstt):
+        // the same slowdns_* keys as the VLESS/VMess links, plus
+        // the inner VLESS relay that wraps the UDP packets.
+        // Absent in older udp:// links = DNSTT off, unchanged.
+        getSlowdnsPemicuFromQuery(config, queryParam)
+        config.udpDnsttRelayUuid =
+            (queryParam["relay_uuid"] ?: queryParam["slowdns_relay_uuid"]).nullIfBlank()
+        config.udpDnsttRelayAddress =
+            (queryParam["relay_address"] ?: queryParam["slowdns_relay_address"]).nullIfBlank()
+        config.udpDnsttRelayPort =
+            (queryParam["relay_port"] ?: queryParam["slowdns_relay_port"])?.toIntOrNull()
+
         applyEngineTransport(config)
         return config
     }
@@ -137,6 +149,17 @@ object UdpFmt : FmtBase() {
         config.mtu?.let { dicQuery["wgmtu"] = it.toString() }
         config.reserved?.nullIfBlank()?.let { dicQuery["reserved"] = it }
         config.udpParams?.nullIfBlank()?.let { dicQuery["params"] = it }
+
+        // DNSTT under Hysteria/ZiVPN: written only when the
+        // SlowDNS section is on (putSlowdnsQuery gates on
+        // isDnsttEnabled), so a plain Hysteria link is
+        // byte-identical to before. Relay keys ride with it.
+        putSlowdnsQuery(dicQuery, config)
+        if (config.isDnsttEnabled()) {
+            config.udpDnsttRelayUuid?.nullIfBlank()?.let { dicQuery["relay_uuid"] = it }
+            config.udpDnsttRelayAddress?.nullIfBlank()?.let { dicQuery["relay_address"] = it }
+            config.udpDnsttRelayPort?.let { dicQuery["relay_port"] = it.toString() }
+        }
 
         return toUri(config, config.password, dicQuery)
     }

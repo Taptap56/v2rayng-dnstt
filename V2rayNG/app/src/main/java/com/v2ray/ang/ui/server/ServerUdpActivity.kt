@@ -79,10 +79,47 @@ class ServerUdpActivity : BaseServerActivity() {
                     WireguardFields(uiState, isAmnezia = uiState.udpEngine == AppConfig.UDP_ENGINE_AMNEZIAWG)
                 AppConfig.UDP_ENGINE_TUIC, AppConfig.UDP_ENGINE_JUICITY,
                 AppConfig.UDP_ENGINE_OPENVPN -> ParamsFields(uiState)
-                else -> HysteriaFields(
-                    uiState,
-                    isZivpn = uiState.udpEngine == AppConfig.UDP_ENGINE_ZIVPN
-                )
+                else -> {
+                    HysteriaFields(
+                        uiState,
+                        isZivpn = uiState.udpEngine == AppConfig.UDP_ENGINE_ZIVPN
+                    )
+                    // DNSTT under Hysteria (fix37
+                    // udp-hysteria-dnstt): the SlowDNS section
+                    // below the Hysteria fields, same fields as
+                    // a VLESS SlowDNS entry. On = the Hysteria
+                    // UDP packets ride wrapped (VLESS relay,
+                    // XUDP over TCP) inside the DNSTT tunnel,
+                    // so UDP can pass the DNS/edukasi path; the
+                    // speed ceiling stays DNSTT's. Off = direct
+                    // Hysteria, exactly as before.
+                    DnsttFields(uiState)
+                    if (uiState.dnsttEnabled) {
+                        FormTextField(
+                            stringResource(R.string.server_lab_udp_dnstt_relay_uuid),
+                            uiState.udpDnsttRelayUuid,
+                            { uiState.udpDnsttRelayUuid = it }
+                        )
+                        FormTextField(
+                            stringResource(R.string.server_lab_udp_dnstt_relay_address),
+                            uiState.udpDnsttRelayAddress,
+                            { uiState.udpDnsttRelayAddress = it },
+                            placeholder = stringResource(
+                                R.string.server_hint_udp_dnstt_relay_address
+                            )
+                        )
+                        FormTextField(
+                            label = stringResource(
+                                R.string.server_lab_udp_dnstt_relay_port
+                            ),
+                            value = uiState.udpDnsttRelayPort,
+                            onValueChange = { uiState.udpDnsttRelayPort = it },
+                            keyboardType = KeyboardType.Number,
+                            placeholder = AppConfig.UDP_DNSTT_RELAY_DEFAULT_PORT
+                                .toString()
+                        )
+                    }
+                }
             }
         }
     }
@@ -104,6 +141,17 @@ class ServerUdpActivity : BaseServerActivity() {
             return false
         }
         config.udpEngine = config.udpEngineOrDefault()
+        // DNSTT under Hysteria/ZiVPN needs the full stack:
+        // NS + pubkey + inner VLESS relay UUID. Without them
+        // the chain cannot be built, so refuse the save
+        // instead of silently dialing direct.
+        if (config.dnsttEnabled == true &&
+            (engine == AppConfig.UDP_ENGINE_HYSTERIA ||
+                engine == AppConfig.UDP_ENGINE_ZIVPN) &&
+            !config.isUdpDnstt()
+        ) {
+            return false
+        }
         return true
     }
 

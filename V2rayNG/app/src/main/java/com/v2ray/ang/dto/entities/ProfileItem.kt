@@ -230,6 +230,19 @@ data class ProfileItem(
     // AmneziaWG jc/jmin/jmax/s1/s2/h1-h4, OpenVPN
     // proto/cipher/auth/user/pass). Null in older configs.
     var udpParams: String? = null,
+    // Udp Hysteria/ZiVPN under DNSTT (fix37 udp-hysteria-dnstt):
+    // the DNSTT section under the Hysteria fields reuses the
+    // dnstt* fields above; these carry the inner VLESS relay
+    // that wraps the Hysteria UDP packets (XUDP over TCP) so
+    // they can ride the TCP-only DNSTT tunnel:
+    // app -> Hysteria2 -> VLESS relay (dialerProxy dnstt) ->
+    // DNSTT -> VLESS server -> UDP to the Hysteria server.
+    // Relay address blank = the entry's own server address,
+    // relay port null = 5656 (the SlowDNS inner port).
+    // New fields only: absent in older configs (null).
+    var udpDnsttRelayUuid: String? = null,
+    var udpDnsttRelayAddress: String? = null,
+    var udpDnsttRelayPort: Int? = null,
 ) {
 
     /** True when this is a TaptapDNS entry with the domain it
@@ -276,6 +289,15 @@ data class ProfileItem(
     /** True when DNSTT is enabled and has the NS domain and server public key it needs. */
     fun isDnsttEnabled(): Boolean =
         dnsttEnabled == true && !dnsttNS.isNullOrBlank() && !dnsttPubkey.isNullOrBlank()
+
+    /** True when this Udp entry's Hysteria/ZiVPN engine rides
+     * under DNSTT: SlowDNS section on with NS/pubkey, plus the
+     * inner VLESS relay UUID that wraps the UDP packets. */
+    fun isUdpDnstt(): Boolean =
+        configType == EConfigType.UDP &&
+            (udpEngineOrDefault() == AppConfig.UDP_ENGINE_HYSTERIA ||
+                udpEngineOrDefault() == AppConfig.UDP_ENGINE_ZIVPN) &&
+            isDnsttEnabled() && !udpDnsttRelayUuid.isNullOrBlank()
 
     /**
      * True when this is an SSH server dialed through a DNSTT (SlowDNS)
