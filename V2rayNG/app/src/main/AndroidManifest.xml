@@ -116,6 +116,10 @@
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />
         <activity
+            android:name=".ui.server.ServerUdpActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnchanged|adjustResize" />
+        <activity
             android:name=".ui.server.ServerTaptapDnsActivity"
             android:exported="false"
             android:windowSoftInputMode="stateUnchanged|adjustResize" />

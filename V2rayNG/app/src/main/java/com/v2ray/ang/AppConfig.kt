@@ -108,6 +108,38 @@ object AppConfig {
      * 4=AES-192-GCM, 5=AES-256-GCM. All six are offered by the
      * editor; NONE needs no key. */
     const val TAPTAPDNS = "taptapdns"
+
+    /** Udp entry engines (EConfigType.UDP): one standalone UDP
+     * entry, engine picked inside it. "mkcp" is VLESS over mKCP
+     * (UDP Custom style, no TLS); "hysteria" is the Hysteria2
+     * outbound; "zivpn" is ZiVPN-style Hysteria2 (salamander
+     * obfs + port-hopping range defaults) — ZiVPN is a
+     * Hysteria2 derivative, so its wire is the same hysteria
+     * outbound, only label/defaults differ. Stored in
+     * ProfileItem.udpEngine and in udp:// links as engine=. */
+    const val UDP_ENGINE_MKCP = "mkcp"
+    const val UDP_ENGINE_ZIVPN = "zivpn"
+    const val UDP_ENGINE_HYSTERIA = "hysteria"
+    const val UDP_DEFAULT_ENGINE = UDP_ENGINE_MKCP
+
+    /** mKCP defaults matching the chip-Udp / VPS server
+     * (mtu 1250, tti 20). */
+    const val UDP_MKCP_DEFAULT_MTU = 1250
+    const val UDP_MKCP_DEFAULT_TTI = 20
+
+    /** ZiVPN-style default port-hopping range, prefilled in
+     * the editor when ZiVPN is picked and mport is empty;
+     * fully editable, never forced on import. */
+    const val UDP_ZIVPN_DEFAULT_MPORT = "6000-19999"
+
+    /** Unknown/absent engine (older or hand-written link)
+     * becomes mKCP, the default engine. */
+    fun udpEngineOrDefault(v: String?): String =
+        when (v?.trim()?.lowercase()) {
+            UDP_ENGINE_ZIVPN -> UDP_ENGINE_ZIVPN
+            UDP_ENGINE_HYSTERIA, "hysteria2", "hy2" -> UDP_ENGINE_HYSTERIA
+            else -> UDP_ENGINE_MKCP
+        }
     // Three resolvers by default (the trio proven with the
     // predecessor entry). A single resolver made tunnel startup
     // hostage to one anycast path on mobile networks.
@@ -504,6 +536,7 @@ object AppConfig {
     const val TUIC = "tuic://"
     const val HYSTERIA = "hysteria://"
     const val HYSTERIA2 = "hysteria2://"
+    const val UDP = "udp://"
     const val HY2 = "hy2://"
     const val V2RAYNFMTS = "v2rayn://"
 

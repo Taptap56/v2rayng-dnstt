@@ -26,6 +26,7 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     // entry, while new saves write "TAPTAPDNS".
     @SerializedName(value = "TAPTAPDNS", alternate = ["MASTERDNS"])
     TAPTAPDNS(11, AppConfig.TAPTAPDNS_SCHEME),
+    UDP(12, AppConfig.UDP),
     POLICYGROUP(101, AppConfig.CUSTOM),
     PROXYCHAIN(102, AppConfig.CUSTOM);
 

@@ -214,6 +214,17 @@ data class ProfileItem(
     // so apps like YouTube fall back to TCP, which the tunnel
     // pulls far better. Only an explicit false disables it.
     var mdnsBlockQuic: Boolean? = null,
+
+    // Udp entry engine: only used by EConfigType.UDP
+    // ("mkcp" / "zivpn" / "hysteria", AppConfig.UDP_ENGINE_*).
+    // Everything else reuses the existing fields: password is
+    // the VLESS UUID (mkcp) or the auth password
+    // (zivpn/hysteria), seed/kcpMtu/kcpTti/headerType are the
+    // mKCP settings, obfsPassword/portHopping(+Interval)/
+    // bandwidthUp/Down/sni/insecure the Hysteria2 settings.
+    // New field only: absent in older configs, which Gson
+    // reads as null (no other type reads it).
+    var udpEngine: String? = null,
 ) {
 
     /** True when this is a TaptapDNS entry with the domain it
@@ -248,6 +259,9 @@ data class ProfileItem(
             mdnsTuning = AppConfig.taptapDnsSanitizeLegacyTuning(mdnsTuning)
         }
     }
+
+    /** Effective Udp engine (mKCP when unset/unknown). */
+    fun udpEngineOrDefault(): String = AppConfig.udpEngineOrDefault(udpEngine)
 
     /** True when QUIC (UDP/443) should be blocked for this
      * SlowDNS entry: on unless explicitly turned off, so

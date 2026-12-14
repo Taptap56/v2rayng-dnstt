@@ -1,0 +1,102 @@
+package com.v2ray.ang.fmt
+
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.enums.EConfigType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** Udp entry link (udp://...?engine=mkcp|zivpn|hysteria). */
+class UdpFmtTest {
+
+    private fun roundTrip(link: String) =
+        UdpFmt.parse("udp://" + UdpFmt.toUri(UdpFmt.parse(link)))
+
+    @Test
+    fun mkcpRoundTrip() {
+        val profile = UdpFmt.parse(
+            "udp://11111111-2222-3333-4444-555555555555@example.com:36712" +
+                "?engine=mkcp&seed=abc123&mtu=1250&tti=20#udp-mkcp"
+        )
+        assertEquals(EConfigType.UDP, profile.configType)
+        assertEquals(AppConfig.UDP_ENGINE_MKCP, profile.udpEngine)
+        assertEquals("11111111-2222-3333-4444-555555555555", profile.password)
+        assertEquals("kcp", profile.network)
+        assertEquals("", profile.security)
+        assertEquals("abc123", profile.seed)
+        assertEquals(1250, profile.kcpMtu)
+        assertEquals(20, profile.kcpTti)
+
+        val again = roundTrip(
+            "udp://11111111-2222-3333-4444-555555555555@example.com:36712" +
+                "?engine=mkcp&seed=abc123&mtu=1250&tti=20#udp-mkcp"
+        )
+        assertEquals(profile.udpEngine, again.udpEngine)
+        assertEquals(profile.password, again.password)
+        assertEquals(profile.server, again.server)
+        assertEquals(profile.serverPort, again.serverPort)
+        assertEquals(profile.seed, again.seed)
+        assertEquals(profile.kcpMtu, again.kcpMtu)
+        assertEquals(profile.kcpTti, again.kcpTti)
+        assertEquals(profile.remarks, again.remarks)
+    }
+
+    @Test
+    fun zivpnRoundTrip() {
+        val link = "udp://secret@example.com:6000?engine=zivpn" +
+            "&obfs=salamander&obfs-password=obfspw&mport=6000-19999" +
+            "&sni=example.com&insecure=1#udp-zivpn"
+        val profile = UdpFmt.parse(link)
+        assertEquals(AppConfig.UDP_ENGINE_ZIVPN, profile.udpEngine)
+        assertEquals("hysteria", profile.network)
+        assertEquals(AppConfig.TLS, profile.security)
+        assertEquals("obfspw", profile.obfsPassword)
+        assertEquals("6000-19999", profile.portHopping)
+        assertEquals(true, profile.insecure)
+
+        val again = roundTrip(link)
+        assertEquals(profile.udpEngine, again.udpEngine)
+        assertEquals(profile.password, again.password)
+        assertEquals(profile.obfsPassword, again.obfsPassword)
+        assertEquals(profile.portHopping, again.portHopping)
+        assertEquals(profile.sni, again.sni)
+        assertEquals(profile.insecure, again.insecure)
+        assertTrue(UdpFmt.toUri(profile).contains("engine=zivpn"))
+    }
+
+    @Test
+    fun hysteriaRoundTrip() {
+        val link = "udp://secret@example.com:443?engine=hysteria" +
+            "&obfs=salamander&obfs-password=obfspw&mport=20000-30000" +
+            "&hop-interval=30&up=50%20mbps&down=100%20mbps" +
+            "&sni=example.org&insecure=0#udp-hy"
+        val profile = UdpFmt.parse(link)
+        assertEquals(AppConfig.UDP_ENGINE_HYSTERIA, profile.udpEngine)
+        assertEquals("30", profile.portHoppingInterval)
+        assertEquals("50 mbps", profile.bandwidthUp)
+        assertEquals("100 mbps", profile.bandwidthDown)
+        assertEquals(false, profile.insecure)
+
+        val again = roundTrip(link)
+        assertEquals(profile.udpEngine, again.udpEngine)
+        assertEquals(profile.portHopping, again.portHopping)
+        assertEquals(profile.portHoppingInterval, again.portHoppingInterval)
+        assertEquals(profile.bandwidthUp, again.bandwidthUp)
+        assertEquals(profile.bandwidthDown, again.bandwidthDown)
+        assertEquals(profile.sni, again.sni)
+    }
+
+    @Test
+    fun missingOrUnknownEngineDefaultsToMkcp() {
+        assertEquals(
+            AppConfig.UDP_ENGINE_MKCP,
+            UdpFmt.parse("udp://uuid@example.com:36712#x").udpEngine
+        )
+        assertEquals(
+            AppConfig.UDP_ENGINE_MKCP,
+            UdpFmt.parse("udp://uuid@example.com:36712?engine=unknown#x").udpEngine
+        )
+        assertNull(UdpFmt.parse("udp://uuid@example.com:36712#x").seed)
+    }
+}

@@ -110,6 +110,7 @@ class RealPingWorkerService(
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
+            && config.configType != EConfigType.UDP
             && config.configType != EConfigType.WIREGUARD
             // TaptapDNS is a DNS tunnel: domain:53 is not a TCP
             // endpoint, so the TCP pre-check would fail every entry
@@ -142,6 +143,7 @@ class RealPingWorkerService(
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
+            && config.configType != EConfigType.UDP
             && config.configType != EConfigType.WIREGUARD
             // TaptapDNS is a DNS tunnel: domain:53 is not a TCP
             // endpoint, so the TCP pre-check would fail every entry

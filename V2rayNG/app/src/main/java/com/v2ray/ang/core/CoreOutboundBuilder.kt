@@ -35,6 +35,7 @@ object CoreOutboundBuilder {
             EConfigType.HTTP -> toOutboundHttp(profileItem)
             EConfigType.SSH -> toOutboundSsh(profileItem, operatorDnsForSshDnstt(profileItem))
             EConfigType.TAPTAPDNS -> toOutboundTaptapDns(profileItem)
+            EConfigType.UDP -> toOutboundUdp(profileItem)
             else -> null
         }
 
@@ -434,6 +435,50 @@ object CoreOutboundBuilder {
         outboundBean?.streamSettings = null
 
         return outboundBean
+    }
+
+    /**
+     * Builds the standalone Udp entry's outbound by engine:
+     * mkcp = VLESS over mKCP (network kcp, mtu/tti/seed
+     * finalmask mkcp-legacy via populateTransportSettings,
+     * security none — the same wire as the chip Udp inside
+     * VLESS); hysteria and zivpn = the Hysteria2 outbound
+     * (password, TLS SNI/insecure, salamander obfs when
+     * obfsPassword is set, udphop when mport is set). ZiVPN is
+     * a Hysteria2 derivative, so zivpn differs only in label
+     * and editor defaults (obfs + port-hopping range), not on
+     * the wire. Works on a copy so the stored profile is not
+     * mutated (SlowDNS/Onering never stack on this entry).
+     * Internal so the engine mapping is unit-testable:
+     * convert() reads MMKV and cannot run on plain JVM tests.
+     */
+    internal fun toOutboundUdp(profileItem: ProfileItem): OutboundBean? {
+        return if (profileItem.udpEngineOrDefault() == AppConfig.UDP_ENGINE_MKCP) {
+            toOutboundVless(
+                profileItem.copy(
+                    network = NetworkType.KCP.type,
+                    security = "",
+                    method = profileItem.method.nullIfBlank() ?: "none",
+                    flow = null,
+                    headerType = profileItem.headerType.nullIfBlank() ?: "none",
+                    kcpMtu = profileItem.kcpMtu ?: AppConfig.UDP_MKCP_DEFAULT_MTU,
+                    kcpTti = profileItem.kcpTti ?: AppConfig.UDP_MKCP_DEFAULT_TTI,
+                    dnsttEnabled = false,
+                    oneringEnabled = false,
+                    finalMask = null,
+                )
+            )
+        } else {
+            toOutboundHysteria2(
+                profileItem.copy(
+                    network = NetworkType.HYSTERIA.type,
+                    security = AppConfig.TLS,
+                    dnsttEnabled = false,
+                    oneringEnabled = false,
+                    finalMask = null,
+                )
+            )
+        }
     }
 
     private fun toOutboundWireguard(profileItem: ProfileItem): OutboundBean? {

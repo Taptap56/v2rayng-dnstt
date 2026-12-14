@@ -20,6 +20,7 @@ import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
 import com.v2ray.ang.fmt.SshFmt
 import com.v2ray.ang.fmt.TrojanFmt
+import com.v2ray.ang.fmt.UdpFmt
 import com.v2ray.ang.fmt.V2rayNFmt
 import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
@@ -56,6 +57,7 @@ object AngConfigManager {
             EConfigType.TAPTAPDNS.protocolScheme to TaptapDnsFmt::parse,
             // Legacy MasterDnsVPN links import as TaptapDNS.
             AppConfig.TAPTAPDNS_LEGACY_SCHEME to TaptapDnsFmt::parse,
+            EConfigType.UDP.protocolScheme to UdpFmt::parse,
         )
     }
 
@@ -173,6 +175,7 @@ object AngConfigManager {
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
                 EConfigType.SSH -> SshFmt.toUri(config)
                 EConfigType.TAPTAPDNS -> TaptapDnsFmt.toUri(config)
+                EConfigType.UDP -> UdpFmt.toUri(config)
                 else -> {}
             }
         } catch (e: Exception) {

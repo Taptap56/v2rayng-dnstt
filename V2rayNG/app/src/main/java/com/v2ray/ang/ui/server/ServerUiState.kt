@@ -107,6 +107,7 @@ class ServerUiState(
     mdnsRecordType: Int = TAPTAPDNS_DEFAULT_RECORD_TYPE,
     mdnsTuning: String = "",
     mdnsBlockQuic: Boolean = true,
+    udpEngine: String = AppConfig.UDP_DEFAULT_ENGINE,
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -188,6 +189,7 @@ class ServerUiState(
     var mdnsRecordType by mutableStateOf(mdnsRecordType)
     var mdnsTuning by mutableStateOf(mdnsTuning)
     var mdnsBlockQuic by mutableStateOf(mdnsBlockQuic)
+    var udpEngine by mutableStateOf(udpEngine)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -204,6 +206,8 @@ class ServerUiState(
         val isTaptapDns = configType == EConfigType.TAPTAPDNS
         val isWireguard = configType == EConfigType.WIREGUARD
         val isHysteria2 = configType == EConfigType.HYSTERIA2
+        val isUdp = configType == EConfigType.UDP
+        val udpEngineNorm = AppConfig.udpEngineOrDefault(udpEngine)
 
         return initialConfig.copy(
             configType = configType,
@@ -233,12 +237,20 @@ class ServerUiState(
             localAddress = if (isWireguard) localAddress else null,
             mtu = if (isWireguard) mtu.toIntOrNull() else null,
             remoteDNS = if (isWireguard) remoteDNS else null,
-            obfsPassword = if (isHysteria2) obfsPassword else null,
-            portHopping = if (isHysteria2) portHopping else null,
-            portHoppingInterval = if (isHysteria2) portHoppingInterval else null,
-            bandwidthDown = if (isHysteria2) bandwidthDown else null,
-            bandwidthUp = if (isHysteria2) bandwidthUp else null,
-            network = network,
+            obfsPassword = if (isHysteria2 || isUdp) obfsPassword.nullIfBlank() else null,
+            portHopping = if (isHysteria2 || isUdp) portHopping.nullIfBlank() else null,
+            portHoppingInterval = if (isHysteria2 || isUdp) portHoppingInterval.nullIfBlank() else null,
+            bandwidthDown = if (isHysteria2 || isUdp) bandwidthDown.nullIfBlank() else null,
+            bandwidthUp = if (isHysteria2 || isUdp) bandwidthUp.nullIfBlank() else null,
+            network = if (isUdp) {
+                if (udpEngineNorm == AppConfig.UDP_ENGINE_MKCP) {
+                    NetworkType.KCP.type
+                } else {
+                    NetworkType.HYSTERIA.type
+                }
+            } else {
+                network
+            },
             headerType = headerType,
             mode = mode.nullIfBlank(),
             xhttpMode = xhttpMode.nullIfBlank(),
@@ -256,7 +268,11 @@ class ServerUiState(
             } else {
                 null
             },
-            security = streamSecurity,
+            security = if (isUdp) {
+                if (udpEngineNorm == AppConfig.UDP_ENGINE_MKCP) "" else AppConfig.TLS
+            } else {
+                streamSecurity
+            },
             sni = sni,
             insecure = allowInsecure,
             fingerPrint = fingerPrint,
@@ -325,7 +341,8 @@ class ServerUiState(
                 null
             },
             mdnsTuning = if (isTaptapDns) mdnsTuning.trim().nullIfBlank() else null,
-            mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null
+            mdnsBlockQuic = if (isTaptapDns) mdnsBlockQuic else null,
+            udpEngine = if (isUdp) udpEngineNorm else null
         )
     }
 
@@ -375,8 +392,18 @@ class ServerUiState(
                 xhttpExtra = initialConfig.xhttpExtra ?: "",
                 finalMask = initialConfig.finalMask ?: "",
                 seed = initialConfig.seed ?: "",
-                kcpMtu = initialConfig.kcpMtu?.toString() ?: "",
-                kcpTti = initialConfig.kcpTti?.toString() ?: "",
+                kcpMtu = initialConfig.kcpMtu?.toString()
+                    ?: if (initialConfig.configType == EConfigType.UDP) {
+                        AppConfig.UDP_MKCP_DEFAULT_MTU.toString()
+                    } else {
+                        ""
+                    },
+                kcpTti = initialConfig.kcpTti?.toString()
+                    ?: if (initialConfig.configType == EConfigType.UDP) {
+                        AppConfig.UDP_MKCP_DEFAULT_TTI.toString()
+                    } else {
+                        ""
+                    },
                 browserDialerMode = initialConfig.browserDialerMode ?: "",
                 streamSecurity = initialConfig.security ?: "",
                 sni = initialConfig.sni ?: "",
@@ -468,6 +495,11 @@ class ServerUiState(
                     initialConfig.isTaptapDnsBlockQuic()
                 } else {
                     true
+                },
+                udpEngine = if (initialConfig.configType == EConfigType.UDP) {
+                    initialConfig.udpEngineOrDefault()
+                } else {
+                    AppConfig.UDP_DEFAULT_ENGINE
                 }
             )
 
