@@ -40,6 +40,11 @@ class DnsttTest {
         assertEquals("1ft2", CoreOutboundBuilder.dnsttRecordTypeFor(plain))
         val tuned = dnsttProfile(recordType = "1ft2").apply { dnsttTuning = "edns=1400;nodelay=0" }
         assertEquals("1ft2;edns=1400;nodelay=0", CoreOutboundBuilder.dnsttRecordTypeFor(tuned))
+        // Tomato keys survive sanitizing and reach the core.
+        assertEquals(
+            "sockets=4;earlyretrans=0;inflight=512;sockbuf=4096",
+            AppConfig.sanitizeDnsttTuning("sockets=4;earlyretrans=0;inflight=512;sockbuf=4096")
+        )
         val tunedAuto = dnsttProfile(recordType = null).apply { dnsttTuning = "maxpolls=2" }
         assertEquals("auto;maxpolls=2", CoreOutboundBuilder.dnsttRecordTypeFor(tunedAuto))
         assertNull(CoreOutboundBuilder.dnsttRecordTypeFor(dnsttProfile(recordType = null)))
