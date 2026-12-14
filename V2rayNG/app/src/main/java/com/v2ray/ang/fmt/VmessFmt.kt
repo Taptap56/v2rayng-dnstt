@@ -127,6 +127,11 @@ object VmessFmt : FmtBase() {
         config.dnsttKcpWindow = kcpWindow?.trim()?.toIntOrNull()
         val tuning = vmessQRCode.slowdns_tuning ?: vmessQRCode.dnstt_tuning
         config.dnsttTuning = tuning?.nullIfBlank()
+        // Block QUIC toggle (fix37): absent = null = ON.
+        when (vmessQRCode.slowdns_block_quic ?: vmessQRCode.dnstt_block_quic) {
+            "0", "false" -> config.dnsttBlockQuic = false
+            "1", "true" -> config.dnsttBlockQuic = true
+        }
         if (!config.dnsttNS.isNullOrBlank() && !config.dnsttPubkey.isNullOrBlank()) {
             config.dnsttEnabled = true
         }
@@ -202,6 +207,8 @@ object VmessFmt : FmtBase() {
                 AppConfig.dnsttRecordTypeForLink(config.dnsttRecordType)
             vmessQRCode.slowdns_kcp_window = config.dnsttKcpWindow?.toString()
             vmessQRCode.slowdns_tuning = config.dnsttTuning?.nullIfBlank()
+            // Written only when opted out (default ON = absent).
+            if (config.dnsttBlockQuic == false) vmessQRCode.slowdns_block_quic = "0"
         }
         if (config.pemicuEnabled == true) {
             vmessQRCode.pemicu = "1"

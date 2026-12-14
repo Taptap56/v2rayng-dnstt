@@ -205,16 +205,22 @@ object CoreConfigManager {
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
         configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
 
-        // TaptapDNS only: block QUIC (UDP/443) ahead of every
-        // user rule (fix26, on unless the entry opted out).
-        // QUIC through the UDP relay hits head-of-line blocking
-        // on the slow pull-based tunnel and stalls (YouTube
-        // spinning); rejecting UDP/443 makes apps fall back to
-        // TCP, which the tunnel carries far better. Other entry
-        // types get no extra rule, byte-identical to before.
+        // Block QUIC (UDP/443) ahead of every user rule, on
+        // unless the entry opted out: TaptapDNS (fix26) and
+        // SlowDNS/DNSTT entries (fix37, xray or SSH). QUIC
+        // through the UDP relay hits head-of-line blocking on
+        // the slow pull-based tunnel and stalls (YouTube
+        // spinning); for DNSTT it would ride the relay inside
+        // the one TCP stream the tunnel carries, so a single
+        // lost or late DNS answer stalls the whole QUIC flow.
+        // Rejecting UDP/443 makes apps fall back to TCP, which
+        // the tunnel carries far better. Other entries get no
+        // extra rule, byte-identical to before.
         val primaryProfile = primaryResolvedOutbound.profile
-        if (primaryProfile.configType == EConfigType.TAPTAPDNS &&
-            primaryProfile.isTaptapDnsBlockQuic()
+        if ((primaryProfile.configType == EConfigType.TAPTAPDNS &&
+                primaryProfile.isTaptapDnsBlockQuic()) ||
+            ((primaryProfile.isDnsttEnabled() || primaryProfile.isSshSlowDns()) &&
+                primaryProfile.isDnsttBlockQuic())
         ) {
             v2rayConfig.routing.rules.add(
                 0,

@@ -82,6 +82,7 @@ class ServerUiState(
     dnsttRecordType: String = DNSTT_DEFAULT_RECORD_TYPE,
     dnsttKcpWindow: String = "",
     dnsttTuning: String = "",
+    dnsttBlockQuic: Boolean = true,
     oneringEnabled: Boolean = false,
     oneringBug: String = "",
     pemicuEnabled: Boolean = false,
@@ -162,6 +163,7 @@ class ServerUiState(
     var dnsttRecordType by mutableStateOf(dnsttRecordType)
     var dnsttKcpWindow by mutableStateOf(dnsttKcpWindow)
     var dnsttTuning by mutableStateOf(dnsttTuning)
+    var dnsttBlockQuic by mutableStateOf(dnsttBlockQuic)
     var oneringEnabled by mutableStateOf(oneringEnabled)
     var oneringBug by mutableStateOf(oneringBug)
     var pemicuEnabled by mutableStateOf(pemicuEnabled)
@@ -275,6 +277,16 @@ class ServerUiState(
             // 16..8192 clamp happens when building the outbound.
             dnsttKcpWindow = dnsttKcpWindow.toIntOrNull(),
             dnsttTuning = sanitizeDnsttTuning(dnsttTuning).nullIfBlank(),
+            // Only materialize for a SlowDNS entry (xray chip
+            // on, or SSH SlowDNS layer on); other entries keep
+            // null so their stored form is unchanged. ON is
+            // stored as null too (the default), only an
+            // explicit opt-out persists as false.
+            dnsttBlockQuic = if ((dnsttEnabled || (isSsh && sshUseSlowdns)) && !dnsttBlockQuic) {
+                false
+            } else {
+                null
+            },
             oneringEnabled = oneringEnabled,
             oneringBug = oneringBug.nullIfBlank(),
             pemicuEnabled = pemicuEnabled,
@@ -387,6 +399,8 @@ class ServerUiState(
                 ),
                 dnsttKcpWindow = initialConfig.dnsttKcpWindow?.toString() ?: "",
                 dnsttTuning = initialConfig.dnsttTuning ?: "",
+                // Null (pre-fix37 entry) opens as ON.
+                dnsttBlockQuic = initialConfig.isDnsttBlockQuic(),
                 oneringEnabled = initialConfig.oneringEnabled == true,
                 oneringBug = initialConfig.oneringBug ?: "",
                 pemicuEnabled = initialConfig.pemicuEnabled == true,

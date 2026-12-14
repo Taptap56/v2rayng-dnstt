@@ -138,6 +138,21 @@ class VlessFmtTest {
     }
 
     @Test
+    fun roundTrip_vlessSlowdnsBlockQuicOptOutLink() {
+        // Default (ON) writes nothing; opt-out travels as
+        // slowdns_block_quic=0 and imports back as false.
+        val profile = vlessDnsttProfile()
+        val uriDefault = "vless://" + VlessFmt.toUri(profile)
+        assertFalse(uriDefault.contains("block_quic"), "default link unchanged: $uriDefault")
+        assertNull(VlessFmt.parse(uriDefault)?.dnsttBlockQuic)
+
+        profile.dnsttBlockQuic = false
+        val uri = "vless://" + VlessFmt.toUri(profile)
+        assertTrue(uri.contains("slowdns_block_quic=0"), "export must carry opt-out: $uri")
+        assertEquals(false, VlessFmt.parse(uri)?.dnsttBlockQuic)
+    }
+
+    @Test
     fun import_oldVlessSlowdnsLinkWithoutKcpTuning() {
         // Old link (no slowdns_kcp_window/slowdns_tuning) still
         // imports, both fields null = defaults.

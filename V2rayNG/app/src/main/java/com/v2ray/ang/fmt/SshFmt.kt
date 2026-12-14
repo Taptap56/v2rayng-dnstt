@@ -142,6 +142,8 @@ object SshFmt : FmtBase() {
                     dicQuery["dnstt_record_type"] = mapped
                 }
             }
+            // Block QUIC opt-out only (fix37, default ON).
+            if (config.dnsttBlockQuic == false) dicQuery["dnstt_block_quic"] = "0"
         }
         // Pemicu (Tapp keys, v1.0.102).
         putPemicuQuery(dicQuery, config)

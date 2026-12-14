@@ -101,6 +101,18 @@ data class ProfileItem(
     // outbound (CoreOutboundBuilder.dnsttRecordTypeFor). Travels in
     // copy links as slowdns_tuning (fix36-ts-th copy-link edit).
     var dnsttTuning: String? = null,
+    // dnsttBlockQuic (fix37): block UDP/443 (QUIC) for this
+    // SlowDNS entry, toggle inside the SlowDNS section like
+    // TaptapDNS's mdnsBlockQuic. Null in older entries and
+    // means ON (opt-out): QUIC would ride the UDP relay
+    // inside the one TCP stream the DNSTT tunnel carries, so
+    // a single lost or late DNS answer stalls the whole QUIC
+    // flow (YouTube spinning mid-playback); blocking it makes
+    // apps fall back to TCP. Only an explicit false disables
+    // it. Travels in copy links as slowdns_block_quic=0
+    // (written only when off, so existing links are
+    // unchanged).
+    var dnsttBlockQuic: Boolean? = null,
 
     // Onering (dharak36/xray-onering, port TB v1.0.44 / TC v1.0.60):
     // when enabled, the TLS ServerName sent to the core is
@@ -236,6 +248,11 @@ data class ProfileItem(
             mdnsTuning = AppConfig.taptapDnsSanitizeLegacyTuning(mdnsTuning)
         }
     }
+
+    /** True when QUIC (UDP/443) should be blocked for this
+     * SlowDNS entry: on unless explicitly turned off, so
+     * entries saved before the toggle existed are covered. */
+    fun isDnsttBlockQuic(): Boolean = dnsttBlockQuic != false
 
     /** True when DNSTT is enabled and has the NS domain and server public key it needs. */
     fun isDnsttEnabled(): Boolean =

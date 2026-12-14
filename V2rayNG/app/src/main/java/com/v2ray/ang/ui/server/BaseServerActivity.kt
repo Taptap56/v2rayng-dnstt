@@ -438,6 +438,16 @@ abstract class BaseServerActivity : BaseComponentActivity() {
             { state.dnsttTuning = it },
             placeholder = stringResource(R.string.server_hint_dnstt_tuning),
         )
+        // fix37: block QUIC (UDP/443) for this SlowDNS entry,
+        // like the TaptapDNS toggle. On by default, including
+        // older entries; QUIC over the tunnel stalls, blocking
+        // it forces TCP fallback (YouTube).
+        SettingsSwitchItem(
+            title = stringResource(R.string.server_lab_dnstt_block_quic),
+            summary = stringResource(R.string.server_desc_dnstt_block_quic),
+            checked = state.dnsttBlockQuic,
+            onCheckedChange = { state.dnsttBlockQuic = it }
+        )
     }
 
     /**

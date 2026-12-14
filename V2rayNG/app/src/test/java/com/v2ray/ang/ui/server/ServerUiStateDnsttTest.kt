@@ -111,6 +111,26 @@ class ServerUiStateDnsttTest {
     }
 
     @Test
+    fun blockQuicDefaultsOnAndOptOutPersists() {
+        // Pre-fix37 entry (null) opens ON and saves back null.
+        val state = ServerUiState.fromProfileItem(dnsttProfile())
+        assertTrue(state.dnsttBlockQuic)
+        assertNull(state.toProfileItem(ProfileItem.create(EConfigType.VMESS)).dnsttBlockQuic)
+
+        // Explicit opt-out round-trips as false.
+        state.dnsttBlockQuic = false
+        val restored = state.toProfileItem(ProfileItem.create(EConfigType.VMESS))
+        assertEquals(false, restored.dnsttBlockQuic)
+        assertFalse(restored.isDnsttBlockQuic())
+        assertFalse(ServerUiState.fromProfileItem(restored).dnsttBlockQuic)
+
+        // Non-SlowDNS entry never materializes the field.
+        val plain = ServerUiState.fromProfileItem(ProfileItem.create(EConfigType.VMESS))
+        plain.dnsttBlockQuic = false
+        assertNull(plain.toProfileItem(ProfileItem.create(EConfigType.VMESS)).dnsttBlockQuic)
+    }
+
+    @Test
     fun recordType1f1ft2RoundTripThroughUiState() {
         val state = ServerUiState.fromProfileItem(
             dnsttProfile().apply { dnsttRecordType = "1f" }

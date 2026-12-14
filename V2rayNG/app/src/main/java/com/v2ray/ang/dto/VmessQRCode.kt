@@ -32,6 +32,8 @@ data class VmessQRCode(
     var slowdns_pubkey: String? = null,
     var slowdns_kcp_window: String? = null,
     var slowdns_tuning: String? = null,
+    var slowdns_block_quic: String? = null,
+    var dnstt_block_quic: String? = null,
     // 1FTunnel JSON names ("slowdns" = NS, "slowdnskey" =
     // pubkey). Read-only fallback, never written — export keeps
     // the Tapp slowdns_* names (see VmessFmt.toUri), mirroring

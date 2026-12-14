@@ -119,6 +119,13 @@ open class FmtBase {
         if (!tuning.isNullOrBlank()) {
             config.dnsttTuning = tuning
         }
+        // Block QUIC toggle (fix37): absent = null = ON (the
+        // default); only an explicit 0/false opts out.
+        val blockQuic = queryParam["slowdns_block_quic"] ?: queryParam["dnstt_block_quic"]
+        when (blockQuic) {
+            "0", "false" -> config.dnsttBlockQuic = false
+            "1", "true" -> config.dnsttBlockQuic = true
+        }
     }
 
     /** Write the SlowDNS link parameters into a query map,
@@ -138,6 +145,9 @@ open class FmtBase {
             dicQuery["slowdns_type"] = AppConfig.dnsttRecordTypeForLink(config.dnsttRecordType)
             config.dnsttKcpWindow?.let { dicQuery["slowdns_kcp_window"] = it.toString() }
             config.dnsttTuning?.nullIfBlank()?.let { dicQuery["slowdns_tuning"] = it }
+            // Written only when opted out, so a default entry's
+            // link is unchanged.
+            if (config.dnsttBlockQuic == false) dicQuery["slowdns_block_quic"] = "0"
         }
     }
 
