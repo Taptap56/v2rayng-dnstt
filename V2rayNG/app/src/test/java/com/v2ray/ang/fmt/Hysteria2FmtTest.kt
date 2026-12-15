@@ -96,14 +96,14 @@ class Hysteria2FmtTest {
     fun dnsttSectionRoundTripsWithoutRelayKeys() {
         val link = "hy2://secret@203.0.113.7:36713?sni=udp.example.id" +
             "&obfs=salamander&obfs-password=obfssecret&pinSHA256=abc123" +
-            "&up=3mbps&down=5mbps" +
+            
             "&slowdns_enabled=1&slowdns_ns=hy2.mdns2.example.id" +
             "&slowdns_pubkey=00112233445566778899aabbccddeeff" +
             "00112233445566778899aabbccddeeff" +
             "&slowdns_resolver=203.0.113.7%3A53&slowdns_type=th" +
-            "&slowdns_kcp_window=1024" +
+            "&slowdns_kcp_window=576" +
             "&slowdns_tuning=edns%3D1800%3Bnodelay%3D0%3Binterval%3D2" +
-            "%3Bresend%3D6%3Bmaxpolls%3D4%3Bqueue%3D2048%3Bsessions%3D1%3Backnodelay%3D0" +
+            "%3Bresend%3D6%3Bmaxpolls%3D8%3Bqueue%3D2048%3Bsessions%3D1%3Backnodelay%3D1%3Blanes%3D3%3Bqms%3D100" +
             "#hy2-dnstt"
         val profile = Hysteria2Fmt.parse(link)
 
@@ -111,14 +111,19 @@ class Hysteria2FmtTest {
         assertTrue(profile.isHysteria2Dnstt())
         assertEquals("hy2.mdns2.example.id", profile.dnsttNS)
         assertEquals("203.0.113.7:53", profile.dnsttResolver)
-        assertEquals(1024, profile.dnsttKcpWindow)
-        assertEquals("3mbps", profile.bandwidthUp)
-        assertEquals("5mbps", profile.bandwidthDown)
+        assertEquals(576, profile.dnsttKcpWindow)
+        // r4: Bandwidth empty (no brutal; BBR + qms drop).
+        assertTrue(profile.bandwidthUp.isNullOrBlank())
+        assertTrue(profile.bandwidthDown.isNullOrBlank())
         assertEquals(false, profile.insecure)
 
         val exported = "hy2://${Hysteria2Fmt.toUri(profile)}"
         assertTrue(exported.contains("slowdns_type=th"))
         assertFalse(exported.contains("relay"))
+        assertFalse(exported.contains("insecure"))
+        assertFalse(exported.contains("up="))
+        assertFalse(exported.contains("down="))
+        assertTrue(exported.contains("slowdns_kcp_window=576"))
         val reparsed = Hysteria2Fmt.parse(exported)
         assertTrue(reparsed.isHysteria2Dnstt())
         assertEquals(profile.dnsttNS, reparsed.dnsttNS)
@@ -127,17 +132,24 @@ class Hysteria2FmtTest {
         assertEquals(profile.pinnedCA256, reparsed.pinnedCA256)
         assertEquals(profile.obfsPassword, reparsed.obfsPassword)
         assertEquals(AppConfig.DNSTT_HYSTERIA2_DEFAULT_TUNING, reparsed.dnsttTuning)
-        assertEquals("3mbps", reparsed.bandwidthUp)
-        assertEquals("5mbps", reparsed.bandwidthDown)
+        assertTrue(reparsed.bandwidthUp.isNullOrBlank())
+        assertTrue(reparsed.bandwidthDown.isNullOrBlank())
+        assertEquals(576, reparsed.dnsttKcpWindow)
+        assertTrue(reparsed.dnsttTuning.orEmpty().contains("lanes=3"))
+        assertTrue(reparsed.dnsttTuning.orEmpty().contains("qms=100"))
     }
 
     @Test
-    fun hysteria2DefaultTuningIsSingleSessionWithoutIgnoredKeys() {
-        // One framed stream = one DNSTT session (full KCP window,
-        // one idle poller); mtu/tomato/pollactive are ignored by
-        // this fork and must not be advertised in the default.
+    fun hysteria2DefaultTuningIsR4LanesWithoutIgnoredKeys() {
+        // r4: lanes=3/qms=100, window 576 total; mtu/tomato/
+        // pollactive are ignored by this fork and must not be
+        // advertised in the default.
         val tuning = AppConfig.DNSTT_HYSTERIA2_DEFAULT_TUNING
-        assertTrue(tuning.contains("sessions=1"))
+        assertEquals(
+            "edns=1800;nodelay=0;interval=2;resend=6;maxpolls=8;queue=2048;sessions=1;acknodelay=1;lanes=3;qms=100",
+            tuning
+        )
+        assertEquals(576, AppConfig.DNSTT_HYSTERIA2_DEFAULT_KCP_WINDOW)
         assertFalse(tuning.contains("mtu="))
         assertFalse(tuning.contains("sockets="))
         assertFalse(tuning.contains("pollactive="))
