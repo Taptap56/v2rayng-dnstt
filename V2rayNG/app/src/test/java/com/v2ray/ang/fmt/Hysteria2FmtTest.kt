@@ -96,6 +96,7 @@ class Hysteria2FmtTest {
     fun dnsttSectionRoundTripsWithoutRelayKeys() {
         val link = "hy2://secret@203.0.113.7:36713?sni=udp.example.id" +
             "&obfs=salamander&obfs-password=obfssecret&pinSHA256=abc123" +
+            "&up=3mbps&down=5mbps" +
             "&slowdns_enabled=1&slowdns_ns=hy2.mdns2.example.id" +
             "&slowdns_pubkey=00112233445566778899aabbccddeeff" +
             "00112233445566778899aabbccddeeff" +
