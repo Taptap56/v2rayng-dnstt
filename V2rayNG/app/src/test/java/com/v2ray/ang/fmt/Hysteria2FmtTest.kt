@@ -111,6 +111,8 @@ class Hysteria2FmtTest {
         assertEquals("hy2.mdns2.example.id", profile.dnsttNS)
         assertEquals("203.0.113.7:53", profile.dnsttResolver)
         assertEquals(1024, profile.dnsttKcpWindow)
+        assertEquals("3 mbps", profile.bandwidthUp)
+        assertEquals("5 mbps", profile.bandwidthDown)
         assertEquals(false, profile.insecure)
 
         val exported = "hy2://${Hysteria2Fmt.toUri(profile)}"
@@ -124,6 +126,8 @@ class Hysteria2FmtTest {
         assertEquals(profile.pinnedCA256, reparsed.pinnedCA256)
         assertEquals(profile.obfsPassword, reparsed.obfsPassword)
         assertEquals(AppConfig.DNSTT_HYSTERIA2_DEFAULT_TUNING, reparsed.dnsttTuning)
+        assertEquals("3 mbps", reparsed.bandwidthUp)
+        assertEquals("5 mbps", reparsed.bandwidthDown)
     }
 
     @Test
