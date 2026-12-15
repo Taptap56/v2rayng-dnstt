@@ -289,6 +289,7 @@ class DnsttTest {
         val qp = quicParamsFor(hy2Dnstt)
         assertEquals(120, qp?.maxIdleTimeout)
         assertEquals(true, qp?.disableChromeParrot)
+        assertEquals("conservative", qp?.bbrProfile)
         assertNull(qp?.congestion)
 
         // Direct Hysteria2 keeps the Chrome-parrot defaults.
@@ -300,6 +301,7 @@ class DnsttTest {
         val qpDirect = quicParamsFor(direct)
         assertNull(qpDirect?.maxIdleTimeout)
         assertNull(qpDirect?.disableChromeParrot)
+        assertNull(qpDirect?.bbrProfile)
     }
 
     @Test

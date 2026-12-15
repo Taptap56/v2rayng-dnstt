@@ -344,6 +344,7 @@ data class V2rayConfig(
 
                 data class QuicParamsBean(
                     var congestion: String? = null,
+                    var bbrProfile: String? = null,
                     var brutalUp: String? = null,
                     var brutalDown: String? = null,
                     var maxIdleTimeout: Int? = null,

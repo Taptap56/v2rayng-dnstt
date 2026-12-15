@@ -100,9 +100,9 @@ class Hysteria2FmtTest {
             "&slowdns_pubkey=00112233445566778899aabbccddeeff" +
             "00112233445566778899aabbccddeeff" +
             "&slowdns_resolver=203.0.113.7%3A53&slowdns_type=th" +
-            "&slowdns_kcp_window=8192" +
+            "&slowdns_kcp_window=1024" +
             "&slowdns_tuning=edns%3D1800%3Bnodelay%3D0%3Binterval%3D2" +
-            "%3Bresend%3D6%3Bmaxpolls%3D8%3Bqueue%3D16384%3Bsessions%3D1" +
+            "%3Bresend%3D6%3Bmaxpolls%3D4%3Bqueue%3D2048%3Bsessions%3D1%3Backnodelay%3D0" +
             "#hy2-dnstt"
         val profile = Hysteria2Fmt.parse(link)
 
@@ -110,7 +110,7 @@ class Hysteria2FmtTest {
         assertTrue(profile.isHysteria2Dnstt())
         assertEquals("hy2.mdns2.example.id", profile.dnsttNS)
         assertEquals("203.0.113.7:53", profile.dnsttResolver)
-        assertEquals(8192, profile.dnsttKcpWindow)
+        assertEquals(1024, profile.dnsttKcpWindow)
         assertEquals(false, profile.insecure)
 
         val exported = "hy2://${Hysteria2Fmt.toUri(profile)}"

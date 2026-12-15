@@ -155,14 +155,25 @@ object AppConfig {
     const val DNSTT_KCP_WINDOW_MIN = 16
     const val DNSTT_KCP_WINDOW_MAX = 8192
     // Default tuning prefilled when DNSTT is switched on under a
-    // Hysteria2 entry (2026-12-15 r2): the framed UDP session is
-    // ONE DNSTT stream, so sessions=1 gives it the full KCP
-    // window and one idle poller instead of eight. No mtu= key:
-    // this fork ignores mtu/tomato/pollactive keys, only
+    // Hysteria2 entry (2026-12-15 r3, harness VPS1 A/B): the
+    // framed UDP session is ONE DNSTT stream, so sessions=1
+    // gives it the full KCP window and one idle poller instead
+    // of eight. r3 shrinks the queue to match the 1024 window
+    // below, halves maxpolls, and turns acknodelay off (immediate
+    // ACKs ate query slots: download and both-direction load
+    // both improved with acknodelay=0). No mtu= key: this fork
+    // ignores mtu/tomato/pollactive keys, only
     // edns,nodelay,interval,resend,maxpolls,queue,sessions,
     // acknodelay are read (transport/internet/dnstt/tuning.go).
     const val DNSTT_HYSTERIA2_DEFAULT_TUNING =
-        "edns=1800;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=1"
+        "edns=1800;nodelay=0;interval=2;resend=6;maxpolls=4;queue=2048;sessions=1;acknodelay=0"
+    // r3: default KCP window for a Hysteria2+DNSTT entry with no
+    // stored window. 8192 segments of ~103B uplink payload is
+    // ~844KB in flight — seconds of queue on the XL DNS path;
+    // 1024 (queue 2048 above) kept upload/download speed in the
+    // harness and improved both-direction download. Other
+    // DNSTT entries keep DNSTT_DEFAULT_KCP_WINDOW.
+    const val DNSTT_HYSTERIA2_DEFAULT_KCP_WINDOW = 1024
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
     // TS/TH (fix40 display, fix36-ts-th link): TS = SVCB

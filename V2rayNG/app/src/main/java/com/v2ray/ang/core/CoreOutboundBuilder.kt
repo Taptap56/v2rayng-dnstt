@@ -161,8 +161,16 @@ object CoreOutboundBuilder {
      * mapping stays unit-testable on plain JVM tests.
      */
     internal fun dnsttKcpWindowFor(profileItem: ProfileItem): Int {
-        val stored = profileItem.dnsttKcpWindow ?: return AppConfig.DNSTT_DEFAULT_KCP_WINDOW
-        if (stored <= 0) return AppConfig.DNSTT_DEFAULT_KCP_WINDOW
+        // r3: Hysteria2+DNSTT defaults to the smaller window
+        // (see AppConfig.DNSTT_HYSTERIA2_DEFAULT_KCP_WINDOW);
+        // a stored per-entry value still wins as typed.
+        val fallback = if (profileItem.isHysteria2Dnstt()) {
+            AppConfig.DNSTT_HYSTERIA2_DEFAULT_KCP_WINDOW
+        } else {
+            AppConfig.DNSTT_DEFAULT_KCP_WINDOW
+        }
+        val stored = profileItem.dnsttKcpWindow ?: return fallback
+        if (stored <= 0) return fallback
         return stored.coerceIn(AppConfig.DNSTT_KCP_WINDOW_MIN, AppConfig.DNSTT_KCP_WINDOW_MAX)
     }
 
@@ -644,6 +652,15 @@ object CoreOutboundBuilder {
                     // stays idle. Direct Hysteria2 is unchanged.
                     quicParams.maxIdleTimeout = 120
                     quicParams.disableChromeParrot = true
+                    // r3 (2026-12-15, harness VPS1 A/B): BBR
+                    // standard over DNSTT overfills the DNS
+                    // queue (both_down collapsed 2.58 Mbps,
+                    // probe recovery ~40s after upload load);
+                    // the conservative profile roughly tripled
+                    // both_down and cut recovery. Only applies
+                    // when no bandwidth is filled (brutal);
+                    // direct Hysteria2 is unchanged.
+                    quicParams.bbrProfile = "conservative"
                 }
                 val hyUdpFinalmasks = mutableListOf<OutboundBean.StreamSettingsBean.FinalMaskBean.MaskBean>()
                 if (profileItem.obfsPassword.isNotNullEmpty()) {
