@@ -346,6 +346,8 @@ data class V2rayConfig(
                     var congestion: String? = null,
                     var brutalUp: String? = null,
                     var brutalDown: String? = null,
+                    var maxIdleTimeout: Int? = null,
+                    var disableChromeParrot: Boolean? = null,
                 )
             }
         }

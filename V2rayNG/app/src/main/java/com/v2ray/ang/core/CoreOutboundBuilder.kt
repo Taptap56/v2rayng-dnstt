@@ -630,6 +630,21 @@ object CoreOutboundBuilder {
                     brutalDown = profileItem.bandwidthDown?.nullIfBlank(),
                 )
                 quicParams.congestion = if (quicParams.brutalUp != null || quicParams.brutalDown != null) "brutal" else null
+                if (profileItem.isHysteria2Dnstt()) {
+                    // Hysteria2 under DNSTT (2026-12-15 r2): a
+                    // ~40s XL path stall must not kill QUIC
+                    // ("timeout: no recent network activity" at
+                    // 30s), so idle timeout 120s, matching the
+                    // server. ChromeParrot pins the advertised
+                    // idle timeout to Chrome's 30s inside
+                    // quic-go, overriding maxIdleTimeout, so it
+                    // is disabled on this path only — inside
+                    // the DNSTT tunnel the QUIC fingerprint is
+                    // invisible anyway. No keepalive: idle
+                    // stays idle. Direct Hysteria2 is unchanged.
+                    quicParams.maxIdleTimeout = 120
+                    quicParams.disableChromeParrot = true
+                }
                 val hyUdpFinalmasks = mutableListOf<OutboundBean.StreamSettingsBean.FinalMaskBean.MaskBean>()
                 if (profileItem.obfsPassword.isNotNullEmpty()) {
                     hyUdpFinalmasks.add(

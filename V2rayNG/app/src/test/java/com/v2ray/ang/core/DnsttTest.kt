@@ -271,6 +271,37 @@ class DnsttTest {
     }
 
     @Test
+    fun hysteria2DnsttQuicParamsIdle120NoChromeParrot() {
+        fun quicParamsFor(profile: ProfileItem) =
+            com.v2ray.ang.dto.V2rayConfig.OutboundBean.StreamSettingsBean()
+                .also { CoreOutboundBuilder.populateTransportSettings(it, profile) }
+                .finalmask?.quicParams
+
+        val hy2Dnstt = ProfileItem(
+            configType = EConfigType.HYSTERIA2,
+            network = "hysteria",
+            password = "secret",
+            dnsttEnabled = true,
+            dnsttNS = "hy2.mdns2.example.id",
+            dnsttPubkey = "a".repeat(64),
+        )
+        val qp = quicParamsFor(hy2Dnstt)
+        assertEquals(120, qp?.maxIdleTimeout)
+        assertEquals(true, qp?.disableChromeParrot)
+        assertNull(qp?.congestion)
+
+        // Direct Hysteria2 keeps the Chrome-parrot defaults.
+        val direct = ProfileItem(
+            configType = EConfigType.HYSTERIA2,
+            network = "hysteria",
+            password = "secret",
+        )
+        val qpDirect = quicParamsFor(direct)
+        assertNull(qpDirect?.maxIdleTimeout)
+        assertNull(qpDirect?.disableChromeParrot)
+    }
+
+    @Test
     fun dnsttDialerProxyIsSetOnOutbound() {
         val outbound = CoreOutboundBuilder.createInitOutbound(EConfigType.VMESS)!!
         outbound.ensureSockopt().dialerProxy = AppConfig.TAG_DNSTT
