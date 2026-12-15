@@ -273,9 +273,10 @@ class DnsttTest {
     @Test
     fun hysteria2DnsttQuicParamsIdle120NoChromeParrot() {
         fun quicParamsFor(profile: ProfileItem) =
-            com.v2ray.ang.dto.V2rayConfig.OutboundBean.StreamSettingsBean()
+            (com.v2ray.ang.dto.V2rayConfig.OutboundBean.StreamSettingsBean()
                 .also { CoreOutboundBuilder.populateTransportSettings(it, profile) }
-                .finalmask?.quicParams
+                .finalmask as? com.v2ray.ang.dto.V2rayConfig.OutboundBean
+                .StreamSettingsBean.FinalMaskBean)?.quicParams
 
         val hy2Dnstt = ProfileItem(
             configType = EConfigType.HYSTERIA2,
