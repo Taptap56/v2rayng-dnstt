@@ -154,6 +154,15 @@ object AppConfig {
     // null, zero, or negative falls back to the default above.
     const val DNSTT_KCP_WINDOW_MIN = 16
     const val DNSTT_KCP_WINDOW_MAX = 8192
+    // Default tuning prefilled when DNSTT is switched on under a
+    // Hysteria2 entry (2026-12-15 r2): the framed UDP session is
+    // ONE DNSTT stream, so sessions=1 gives it the full KCP
+    // window and one idle poller instead of eight. No mtu= key:
+    // this fork ignores mtu/tomato/pollactive keys, only
+    // edns,nodelay,interval,resend,maxpolls,queue,sessions,
+    // acknodelay are read (transport/internet/dnstt/tuning.go).
+    const val DNSTT_HYSTERIA2_DEFAULT_TUNING =
+        "edns=1800;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=1"
     const val DNSTT_RECORD_TYPE_TXT = "txt"
     const val DNSTT_RECORD_TYPE_NULL = "null"
     // TS/TH (fix40 display, fix36-ts-th link): TS = SVCB

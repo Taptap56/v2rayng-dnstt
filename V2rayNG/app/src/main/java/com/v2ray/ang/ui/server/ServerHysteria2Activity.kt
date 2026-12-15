@@ -37,7 +37,10 @@ class ServerHysteria2Activity : BaseServerActivity() {
             // VPS2 (no relay account, no VLESS), so UDP can
             // pass the DNS/edukasi path; the speed ceiling
             // stays DNSTT's. Off = direct Hysteria2, as before.
-            DnsttFields(uiState)
+            DnsttFields(
+                uiState,
+                defaultTuning = AppConfig.DNSTT_HYSTERIA2_DEFAULT_TUNING
+            )
 
         }
     }

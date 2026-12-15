@@ -101,7 +101,8 @@ class Hysteria2FmtTest {
             "00112233445566778899aabbccddeeff" +
             "&slowdns_resolver=203.0.113.7%3A53&slowdns_type=th" +
             "&slowdns_kcp_window=8192" +
-            "&slowdns_tuning=edns%3D1800%3Bmtu%3D1800%3Bsessions%3D10" +
+            "&slowdns_tuning=edns%3D1800%3Bnodelay%3D0%3Binterval%3D2" +
+            "%3Bresend%3D6%3Bmaxpolls%3D8%3Bqueue%3D16384%3Bsessions%3D1" +
             "#hy2-dnstt"
         val profile = Hysteria2Fmt.parse(link)
 
@@ -122,6 +123,19 @@ class Hysteria2FmtTest {
         assertEquals(profile.dnsttTuning, reparsed.dnsttTuning)
         assertEquals(profile.pinnedCA256, reparsed.pinnedCA256)
         assertEquals(profile.obfsPassword, reparsed.obfsPassword)
+        assertEquals(AppConfig.DNSTT_HYSTERIA2_DEFAULT_TUNING, reparsed.dnsttTuning)
+    }
+
+    @Test
+    fun hysteria2DefaultTuningIsSingleSessionWithoutIgnoredKeys() {
+        // One framed stream = one DNSTT session (full KCP window,
+        // one idle poller); mtu/tomato/pollactive are ignored by
+        // this fork and must not be advertised in the default.
+        val tuning = AppConfig.DNSTT_HYSTERIA2_DEFAULT_TUNING
+        assertTrue(tuning.contains("sessions=1"))
+        assertFalse(tuning.contains("mtu="))
+        assertFalse(tuning.contains("sockets="))
+        assertFalse(tuning.contains("pollactive="))
     }
 
     @Test

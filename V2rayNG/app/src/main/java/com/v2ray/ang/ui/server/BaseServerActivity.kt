@@ -382,12 +382,24 @@ abstract class BaseServerActivity : BaseComponentActivity() {
      * HTTP Custom's Type field; some servers only answer NULL.
      */
     @Composable
-    protected fun DnsttFields(state: ServerUiState, showToggle: Boolean = true) {
+    protected fun DnsttFields(
+        state: ServerUiState,
+        showToggle: Boolean = true,
+        defaultTuning: String? = null
+    ) {
         if (showToggle) {
             SettingsSwitchItem(
                 title = stringResource(R.string.server_lab_dnstt),
                 checked = state.dnsttEnabled,
-                onCheckedChange = { state.dnsttEnabled = it }
+                onCheckedChange = {
+                    state.dnsttEnabled = it
+                    // Prefill the default tuning only when DNSTT
+                    // is switched on with an empty field; a saved
+                    // entry's tuning is never rewritten here.
+                    if (it && defaultTuning != null && state.dnsttTuning.isBlank()) {
+                        state.dnsttTuning = defaultTuning
+                    }
+                }
             )
             if (!state.dnsttEnabled) {
                 return
