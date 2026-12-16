@@ -140,6 +140,36 @@ class Hysteria2FmtTest {
     }
 
     @Test
+    fun dnsttAaaaTypeRoundTrips() {
+        // AAAA eksperimen on the shared DNSTT section:
+        // slowdns_type=aaaa + window + tuning survive
+        // export/import exactly.
+        val link = "hy2://secret@203.0.113.7:36713?sni=udp.example.id" +
+            "&slowdns_enabled=1&slowdns_ns=hy2.mdns2.example.id" +
+            "&slowdns_pubkey=00112233445566778899aabbccddeeff" +
+            "00112233445566778899aabbccddeeff" +
+            "&slowdns_resolver=203.0.113.7%3A53&slowdns_type=aaaa" +
+            "&slowdns_kcp_window=576" +
+            "&slowdns_tuning=edns%3D1800%3Bnodelay%3D0%3Binterval%3D2" +
+            "%3Bresend%3D6%3Bmaxpolls%3D8%3Bqueue%3D2048%3Bsessions%3D1%3Backnodelay%3D1%3Blanes%3D3%3Bqms%3D100" +
+            "#hy2-dnstt-aaaa"
+        val profile = Hysteria2Fmt.parse(link)
+
+        assertTrue(profile.isHysteria2Dnstt())
+        assertEquals("aaaa", profile.dnsttRecordType)
+        assertEquals(576, profile.dnsttKcpWindow)
+
+        val exported = "hy2://${Hysteria2Fmt.toUri(profile)}"
+        assertTrue(exported.contains("slowdns_type=aaaa"), "export must carry slowdns_type=aaaa: $exported")
+        assertTrue(exported.contains("slowdns_kcp_window=576"))
+
+        val reparsed = Hysteria2Fmt.parse(exported)
+        assertEquals("aaaa", reparsed.dnsttRecordType)
+        assertEquals(576, reparsed.dnsttKcpWindow)
+        assertEquals(profile.dnsttTuning, reparsed.dnsttTuning)
+    }
+
+    @Test
     fun hysteria2DefaultTuningIsR4LanesWithoutIgnoredKeys() {
         // r4: lanes=3/qms=100, window 576 total; mtu/tomato/
         // pollactive are ignored by this fork and must not be

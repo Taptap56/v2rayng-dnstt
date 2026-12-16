@@ -173,6 +173,30 @@ class VmessFmtTest {
     }
 
     @Test
+    fun roundTrip_vmessSlowdnsAaaaKcpWindowTuningLink() {
+        // AAAA eksperimen: JSON copy link carries
+        // "slowdns_type":"aaaa" plus window + tuning.
+        val tuning = "edns=1800;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
+        val profile = vmessDnsttProfile().apply {
+            dnsttRecordType = "aaaa"
+            dnsttKcpWindow = 8192
+            dnsttTuning = tuning
+        }
+
+        val json = Utils.decode(VmessFmt.toUri(profile))
+
+        assertTrue(json.contains("\"slowdns_type\":\"aaaa\""), "export must carry slowdns_type aaaa: $json")
+        assertTrue(json.contains("\"slowdns_kcp_window\":\"8192\""), "export must carry slowdns_kcp_window: $json")
+        assertTrue(json.contains("\"slowdns_tuning\":"), "export must carry slowdns_tuning: $json")
+
+        val parsed = VmessFmt.parse("vmess://" + VmessFmt.toUri(profile))
+
+        assertDnsttRestored(parsed, "aaaa")
+        assertEquals(8192, parsed?.dnsttKcpWindow)
+        assertEquals(tuning, parsed?.dnsttTuning)
+    }
+
+    @Test
     fun import_oldVmessSlowdnsLinkWithoutKcpTuning() {
         // Old JSON link (no slowdns_kcp_window/slowdns_tuning)
         // still imports, both fields null = defaults.

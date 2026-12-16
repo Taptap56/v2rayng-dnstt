@@ -45,6 +45,10 @@ class DnsttTest {
             "sockets=4;earlyretrans=0;inflight=512;sockbuf=4096",
             AppConfig.sanitizeDnsttTuning("sockets=4;earlyretrans=0;inflight=512;sockbuf=4096")
         )
+        // AAAA reaches the core verbatim, tuning appended.
+        val aaaa = dnsttProfile(recordType = "aaaa").apply { dnsttTuning = "edns=1800;nodelay=0" }
+        assertEquals("aaaa;edns=1800;nodelay=0", CoreOutboundBuilder.dnsttRecordTypeFor(aaaa))
+        assertEquals("aaaa", CoreOutboundBuilder.dnsttRecordTypeFor(dnsttProfile(recordType = "aaaa")))
         val tunedAuto = dnsttProfile(recordType = null).apply { dnsttTuning = "maxpolls=2" }
         assertEquals("auto;maxpolls=2", CoreOutboundBuilder.dnsttRecordTypeFor(tunedAuto))
         assertNull(CoreOutboundBuilder.dnsttRecordTypeFor(dnsttProfile(recordType = null)))

@@ -138,6 +138,31 @@ class VlessFmtTest {
     }
 
     @Test
+    fun roundTrip_vlessSlowdnsAaaaKcpWindowTuningLink() {
+        // AAAA eksperimen: copy link carries slowdns_type=aaaa
+        // plus KCP window + tuning, import restores all three
+        // exactly (never TXT fallback).
+        val tuning = "edns=1800;nodelay=0;interval=2;resend=6;maxpolls=8;queue=16384;sessions=10"
+        val profile = vlessDnsttProfile().apply {
+            dnsttRecordType = "aaaa"
+            dnsttKcpWindow = 8192
+            dnsttTuning = tuning
+        }
+
+        val uri = "vless://" + VlessFmt.toUri(profile)
+
+        assertTrue(uri.contains("slowdns_type=aaaa"), "export must carry slowdns_type=aaaa: $uri")
+        assertTrue(uri.contains("slowdns_kcp_window=8192"), "export must carry slowdns_kcp_window: $uri")
+        assertTrue(uri.contains("slowdns_tuning="), "export must carry slowdns_tuning: $uri")
+
+        val parsed = VlessFmt.parse(uri)
+
+        assertDnsttRestored(parsed, "aaaa")
+        assertEquals(8192, parsed?.dnsttKcpWindow)
+        assertEquals(tuning, parsed?.dnsttTuning)
+    }
+
+    @Test
     fun roundTrip_vlessSlowdnsBlockQuicOptOutLink() {
         // Default (ON) writes nothing; opt-out travels as
         // slowdns_block_quic=0 and imports back as false.

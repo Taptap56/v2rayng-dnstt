@@ -45,4 +45,23 @@ class AppConfigDnsttLabelTest {
         assertEquals("txt", AppConfig.dnsttRecordTypeForLink("txt"))
         assertEquals("otomatis", AppConfig.dnsttRecordTypeForLink("otomatis"))
     }
+
+    @Test
+    fun aaaaTypeRoundTripsEverywhere() {
+        // AAAA (eksperimen 2026-12-17): editor offers it,
+        // label AAAA stores "aaaa", link writes "aaaa",
+        // import reads it back — never falls back to TXT.
+        assertEquals(true, AppConfig.DNSTT_RECORD_TYPES.contains("aaaa"))
+        assertEquals("AAAA", AppConfig.dnsttRecordTypeLabel("aaaa"))
+        assertEquals("aaaa", AppConfig.dnsttRecordTypeFromLabel("AAAA"))
+        assertEquals("aaaa", AppConfig.normalizeDnsttRecordType("AAAA"))
+        assertEquals("aaaa", AppConfig.normalizeDnsttRecordType(" aaaa "))
+        assertEquals("aaaa", AppConfig.dnsttRecordTypeForLink("aaaa"))
+        assertEquals("aaaa", AppConfig.dnsttRecordTypeForSshLink("aaaa"))
+        // Old types untouched by the new entry.
+        assertEquals("th", AppConfig.dnsttRecordTypeForLink("1ft2"))
+        assertEquals("ts", AppConfig.dnsttRecordTypeForLink("1f"))
+        assertEquals("1ft2", AppConfig.normalizeDnsttRecordType("1ft2"))
+        assertEquals("1f", AppConfig.normalizeDnsttRecordType("1f"))
+    }
 }

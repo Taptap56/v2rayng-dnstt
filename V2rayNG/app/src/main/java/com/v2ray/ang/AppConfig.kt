@@ -186,6 +186,13 @@ object AppConfig {
     const val DNSTT_RECORD_TYPE_OTOMATIS = "otomatis"
     const val DNSTT_RECORD_TYPE_1F = "1f"
     const val DNSTT_RECORD_TYPE_1FT2 = "1ft2"
+    // AAAA (QTYPE 28, eksperimen SlowDNS 2026-12-17): stored,
+    // shown and written in links exactly as "aaaa" (label
+    // "AAAA" via the uppercase fallback); the fork core maps
+    // it to TYPE 28 (recordTypeCode) and merges the many
+    // AAAA answers per index. Explicit only — never part of
+    // the Otomatis/AUTO ladder.
+    const val DNSTT_RECORD_TYPE_AAAA = "aaaa"
     const val DNSTT_DEFAULT_RECORD_TYPE = DNSTT_RECORD_TYPE_TXT
 
     /** Display labels for the SVCB/HTTPS record types (fix40):
@@ -194,14 +201,15 @@ object AppConfig {
     const val DNSTT_RECORD_TYPE_LABEL_TH = "TH (HTTPS)"
 
     /** The record types the editor offers, in display order —
-     * Otomatis/TXT/NULL/TS (SVCB)/TH (HTTPS). Stored lowercase
-     * ("1f"/"1ft2" for TS/TH). */
+     * Otomatis/TXT/NULL/TS (SVCB)/TH (HTTPS)/AAAA. Stored
+     * lowercase ("1f"/"1ft2" for TS/TH, "aaaa" as-is). */
     val DNSTT_RECORD_TYPES = listOf(
         DNSTT_RECORD_TYPE_OTOMATIS,
         DNSTT_RECORD_TYPE_TXT,
         DNSTT_RECORD_TYPE_NULL,
         DNSTT_RECORD_TYPE_1F,
         DNSTT_RECORD_TYPE_1FT2,
+        DNSTT_RECORD_TYPE_AAAA,
     )
 
     /** Normalize a record-type value from a link or an older
@@ -234,6 +242,7 @@ object AppConfig {
             DNSTT_RECORD_TYPE_1F
         DNSTT_RECORD_TYPE_1FT2, "https", "th", "th (https)", "1ft2 (https)" ->
             DNSTT_RECORD_TYPE_1FT2
+        DNSTT_RECORD_TYPE_AAAA -> DNSTT_RECORD_TYPE_AAAA
         DNSTT_RECORD_TYPE_OTOMATIS, "auto" -> DNSTT_RECORD_TYPE_OTOMATIS
         DNSTT_RECORD_TYPE_NULL -> DNSTT_RECORD_TYPE_NULL
         DNSTT_RECORD_TYPE_TXT, null, "" -> DNSTT_RECORD_TYPE_TXT
@@ -241,8 +250,9 @@ object AppConfig {
     }
 
     /** The copied-link value for a stored record type:
-     * TS stored "1f" -> "ts", TH stored "1ft2" -> "th", the
-     * rest unchanged. Used by every share-link writer
+     * TS stored "1f" -> "ts", TH stored "1ft2" -> "th", AAAA
+     * and the rest unchanged ("aaaa"). Used by every
+     * share-link writer
      * (VMess/VLESS/Trojan/SS slowdns_type, SSH
      * dnstt_record_type). Import normalizes ts/th and the
      * old 1f/1ft2/svcb/https back to the stored values. */

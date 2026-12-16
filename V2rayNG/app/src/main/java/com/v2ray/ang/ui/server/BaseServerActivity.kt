@@ -408,9 +408,10 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         FormDropdownField(
             stringResource(R.string.server_lab_dnstt_record_type),
             AppConfig.dnsttRecordTypeLabel(state.dnsttRecordType),
-            // OTOMATIS/TXT/NULL/TS (SVCB)/TH (HTTPS); TS is
-            // stored "1f", TH stored "1ft2" (fix40 rename,
-            // display only — old values/links unchanged).
+            // OTOMATIS/TXT/NULL/TS (SVCB)/TH (HTTPS)/AAAA;
+            // TS is stored "1f", TH stored "1ft2" (fix40
+            // rename, display only — old values/links
+            // unchanged), AAAA stored "aaaa".
             AppConfig.DNSTT_RECORD_TYPES.map {
                 AppConfig.dnsttRecordTypeLabel(it)
             },
